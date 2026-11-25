@@ -30,7 +30,7 @@ const WHY = [
   {
     icon: MessagesSquare,
     title: "Tus mesas también se hablan",
-    text: "Con Chamullame las mesas chatean, se mandan un brindis y se sacan la foto del grupo. Algo que ningún sistema de gestión le da a tu bar.",
+    text: "Con Chamu las mesas chatean, se mandan un brindis y se sacan la foto del grupo. Algo que ningún sistema de gestión le da a tu bar.",
   },
   {
     icon: Timer,

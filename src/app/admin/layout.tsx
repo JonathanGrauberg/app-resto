@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AppShell, type NavItem } from "@/components/app-shell";
-import { ChamullameMark } from "@/components/chamullame-mark";
+import { ChamuMark } from "@/components/chamu-mark";
 import { RegionProvider } from "@/components/region-provider";
 import { StaffLive } from "@/components/staff-live";
 import { SubscriptionNotice } from "@/components/subscription-notice";
@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     { href: "/admin/personal", label: "Personal", icon: "personal" },
     { href: "/admin/enlaces", label: "Enlaces", icon: "enlaces" },
     ...(modules.has("RESERVAS") ? [{ href: "/admin/reservas", label: "Reservas", icon: "reservas" } as const] : []),
-    ...(modules.has("MURO") ? [{ href: "/admin/muro", label: "Chamullame", icon: "chamullame" } as const] : []),
+    ...(modules.has("MURO") ? [{ href: "/admin/muro", label: "Chamu", icon: "chamu" } as const] : []),
     ...(modules.has("COMPRAS") ? [{ href: "/admin/compras", label: "Compras", icon: "compras" } as const] : []),
     ...(modules.has("BI") ? [{ href: "/admin/metricas", label: "Métricas", icon: "metricas" } as const] : []),
     { href: "/admin/plan", label: plan.pro ? "Plan PRO" : "Tu plan", icon: "plan" },
@@ -39,8 +39,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       pro={plan.pro ? { vip: plan.vip } : null}
       badge={
         modules.has("MURO") && (
-          <Link href="/admin/muro" title="Chamullame" className="transition-transform hover:-rotate-6 hover:scale-110">
-            <ChamullameMark className="h-9" />
+          <Link href="/admin/muro" title="Chamu" className="transition-transform hover:-rotate-6 hover:scale-110">
+            <ChamuMark className="h-9" />
           </Link>
         )
       }

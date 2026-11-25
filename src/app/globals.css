@@ -116,6 +116,12 @@
 }
 
 @theme inline {
+  /* Amarillo de Chamu (la app social). */
+  --color-chamu: #fcee21;
+  /* Paleta pop de la landing de Chamu. */
+  --color-pop-teal: #18b7b0;
+  --color-pop-pink: #ff6fb1;
+  --color-pop-cream: #fff8de;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-ink: var(--ink);
@@ -136,6 +142,8 @@
 
   --animate-fade-up: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-progress: progress var(--hero-interval, 7s) linear both;
+  --animate-blink: blink 1.1s steps(1, end) infinite;
+  --animate-marquee: marquee 28s linear infinite;
 
   @keyframes fade-up {
     from {
@@ -145,6 +153,19 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
     }
   }
   @keyframes progress {

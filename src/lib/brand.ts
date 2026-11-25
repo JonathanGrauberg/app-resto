@@ -40,12 +40,12 @@ export function salesWhatsApp(text: string) {
 export const PRO_GOLD = "#fcc107";
 
 /**
- * Chamullame: la app social (pantalla gigante, chat de mesa, chamullos entre mesas) que se suma a Yatay
+ * Chamu: la app social (pantalla gigante, chat de mesa, chamullos entre mesas) que se suma a Yatay
  * o se contrata sola (boliches, eventos, casamientos). En el código es el módulo MURO.
  */
-export const CHAMULLAME = {
-  name: "Chamullame",
+export const CHAMU = {
+  name: "Chamu",
   tagline: "Lo que pasa entre mesas",
   /** Su página propia (hasta tener dominio). */
-  path: "/chamullame",
+  path: "/chamu",
 } as const;

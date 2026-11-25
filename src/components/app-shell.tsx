@@ -25,7 +25,7 @@ export function AppShell({
   subtitle?: string;
   nav: NavItem[];
   userName: string;
-  /** Algo junto al nombre del local (ej. el logo de Chamullame si lo tienen). */
+  /** Algo junto al nombre del local (ej. el logo de Chamu si lo tienen). */
   badge?: React.ReactNode;
   /** Plan Pro: coronita y "Plan PRO" bajo el nombre del local (con "VIP" si lo es). */
   pro?: { vip: boolean } | null;

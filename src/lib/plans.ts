@@ -4,7 +4,7 @@ import type { ModuleKey } from "@/generated/prisma/enums";
  * Planes: combinaciones de módulos.
  * - Gratis (id "carta"): con el que arranca quien se registra solo en la web.
  * - Salón y Pro: se activan con un código PRO que les damos al cerrar la venta (hasta tener Mercado Pago).
- * - Chamullame solo: para boliches y eventos.
+ * - Chamu solo: para boliches y eventos.
  * Los ids no cambian (están guardados en las suscripciones); los nombres sí se pueden cambiar.
  * Siempre se puede ajustar módulo por módulo desde la ficha del local.
  */
@@ -23,14 +23,14 @@ export const PLANS: { id: string; label: string; description: string; modules: M
   },
   {
     id: "muro",
-    label: "Chamullame",
-    description: "Solo Chamullame: pantalla gigante, chat de mesa y chamullos entre mesas. Para boliches, eventos y casamientos, aunque usen otro sistema.",
+    label: "Chamu",
+    description: "Solo Chamu: pantalla gigante, chat de mesa y chamullos entre mesas. Para boliches, eventos y casamientos, aunque usen otro sistema.",
     modules: ["MURO"],
   },
   {
     id: "completo",
     label: "Pro",
-    description: "Todo lo del Salón, más reservas, métricas, compras y Chamullame.",
+    description: "Todo lo del Salón, más reservas, métricas, compras y Chamu.",
     modules: ["CARTA_QR", "PEDIDOS", "KDS", "CAJA", "RESERVAS", "BI", "COMPRAS", "MURO"],
   },
 ];
@@ -54,7 +54,7 @@ export const planById = (id: string | null | undefined) => PLANS.find((p) => p.i
 export const PLAN_FEATURES: Record<string, string[]> = {
   carta: ["Carta digital con fotos y QR por mesa", "Página de enlaces: Instagram, WhatsApp, reseñas", "Precios, gustos y stock al día"],
   salon: ["Todo lo del plan Gratis", "Pedidos desde la mesa", "Mozos, cocina y barra conectados", "Caja, cuenta dividida y cierre del día"],
-  completo: ["Todo lo del Salón", "Reservas online", "Métricas del local", "Compras y costos", "Chamullame: chat entre mesas y pantalla gigante"],
+  completo: ["Todo lo del Salón", "Reservas online", "Métricas del local", "Compras y costos", "Chamu: chat entre mesas y pantalla gigante"],
 };
 
 /** Cuánto dura un código PRO antes de usarse. */

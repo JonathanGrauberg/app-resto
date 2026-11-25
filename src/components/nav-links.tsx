@@ -23,7 +23,7 @@ import {
   Wine,
 } from "lucide-react";
 import { cn } from "@/lib/format";
-import { ChamullameMark } from "./chamullame-mark";
+import { ChamuMark } from "./chamu-mark";
 import type { NavItem } from "./app-shell";
 
 const ICONS = {
@@ -43,7 +43,7 @@ const ICONS = {
   planes: Layers,
   muro: MessagesSquare,
   enlaces: Link2,
-  chamullame: ChamullameMark,
+  chamu: ChamuMark,
   plan: Crown,
   codigos: KeyRound,
 };
