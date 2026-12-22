@@ -21,8 +21,8 @@ const IDEAS = [
 ];
 const PRIZES = ["Un trago gratis", "2x1 en tragos", "Una ronda de shots", "Postre de regalo", "10% de descuento"];
 
-type Entry = { id: string; name: string; photo: string; winner: boolean; code: string | null; redeemed: boolean; onScreen: boolean; at: string };
-type Challenge = { id: string; title: string; prize: string | null; active: boolean; entries: Entry[] };
+type Entry = { id: string; name: string; photo: string; winner: boolean; code: string | null; redeemed: boolean; onScreen: boolean; at: string; votes: number };
+type Challenge = { id: string; title: string; prize: string | null; active: boolean; publicVote: boolean; entries: Entry[] };
 
 export function RetosCard({ challenges, screen }: { challenges: Challenge[]; screen: boolean }) {
   const toDeliver = challenges.flatMap((c) => c.entries.filter((e) => e.winner && !e.redeemed).map((e) => ({ ...e, prize: c.prize, title: c.title })));
@@ -114,6 +114,30 @@ function NewChallenge() {
           </button>
         ))}
       </div>
+      <fieldset>
+        <legend className="mb-1.5 flex items-center gap-1.5 text-sm font-black">
+          ¿Quién elige al ganador?
+          <Help>
+            Elige la casa: las fotos solo las ves vos y elegís la mejor. Vota la gente: todos en el Chamu ven las fotos y las votan; vos ves los votos y le das
+            el premio (al más votado o al que quieras).
+          </Help>
+        </legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              ["house", "🏠 Elige la casa"],
+              ["people", "❤️ Vota la gente"],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v} className="cursor-pointer">
+              <input type="radio" name="vote" value={v} defaultChecked={v === "house"} className="peer sr-only" />
+              <span className="block rounded-xl border-[3px] border-black bg-white px-2 py-2 text-center text-sm font-black peer-checked:bg-chamu peer-checked:shadow-[3px_3px_0_#000] peer-focus-visible:outline-2">
+                {label}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {state?.error && <p className="rounded-lg bg-pop-pink px-3 py-2 text-sm font-bold">{state.error}</p>}
       {state?.ok && <p className="rounded-lg bg-chamu px-3 py-2 text-sm font-bold">✓ {state.ok}</p>}
       <button disabled={pending} className={cn(btn, "w-full bg-chamu")}>
@@ -135,7 +159,8 @@ function ChallengeBlock({ c, screen }: { c: Challenge; screen: boolean }) {
             {c.title} {!c.active && <span className="ml-1 rounded-full bg-black px-2 py-0.5 text-[10px] text-white">PAUSADO</span>}
           </p>
           <p className="text-xs font-bold text-black/60">
-            {c.prize ? `🎁 ${c.prize}` : "Sin premio"} · {c.entries.length} {c.entries.length === 1 ? "foto" : "fotos"}
+            {c.prize ? `🎁 ${c.prize}` : "Sin premio"} · {c.entries.length} {c.entries.length === 1 ? "foto" : "fotos"} ·{" "}
+            {c.publicVote ? "❤️ vota la gente" : "🏠 elige la casa"}
           </p>
         </div>
         <button
@@ -159,11 +184,22 @@ function ChallengeBlock({ c, screen }: { c: Challenge; screen: boolean }) {
       {c.entries.length === 0 ? (
         <p className="mt-3 text-sm font-semibold text-black/50">Todavía no llegaron fotos.</p>
       ) : (
-        <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          {c.entries.map((e) => (
-            <EntryTile key={e.id} e={e} screen={screen} onOpen={() => setBig(e)} />
-          ))}
-        </ul>
+        <>
+          {c.publicVote && !c.entries.some((e) => e.winner) && c.entries[0]?.votes > 0 && (
+            <button
+              disabled={pending}
+              onClick={() => start(() => pickWinner(c.entries[0].id))}
+              className={cn(btn, "mt-3 bg-chamu px-3 py-1.5 text-sm shadow-[2px_2px_0_#000]")}
+            >
+              🏆 Premiar a la más votada ({c.entries[0].name}, {c.entries[0].votes} ❤️)
+            </button>
+          )}
+          <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+            {c.entries.map((e) => (
+              <EntryTile key={e.id} e={e} screen={screen} votes={c.publicVote} onOpen={() => setBig(e)} />
+            ))}
+          </ul>
+        </>
       )}
 
       {big && (
@@ -184,7 +220,7 @@ function ChallengeBlock({ c, screen }: { c: Challenge; screen: boolean }) {
   );
 }
 
-function EntryTile({ e, screen, onOpen }: { e: Entry; screen: boolean; onOpen: () => void }) {
+function EntryTile({ e, screen, votes, onOpen }: { e: Entry; screen: boolean; votes: boolean; onOpen: () => void }) {
   const [pending, start] = useTransition();
   return (
     <li className={cn("overflow-hidden rounded-xl border-[3px] border-black bg-pop-cream", e.winner && "shadow-[4px_4px_0_#fcee21]")}>
@@ -199,26 +235,27 @@ function EntryTile({ e, screen, onOpen }: { e: Entry; screen: boolean; onOpen: (
         )}
       </button>
       <div className="p-2">
-        <p className="truncate text-xs">
-          <b>{e.name}</b> · {e.at}
+        <p className="flex items-baseline gap-1 text-xs">
+          <b className="truncate">{e.name}</b> <span className="shrink-0">· {e.at}</span>
+          {votes && <span className="ml-auto shrink-0 font-black">❤️ {e.votes}</span>}
         </p>
-        <div className="mt-1.5 flex gap-1">
-          {!e.winner && (
-            <button
-              disabled={pending}
-              onClick={() => start(() => pickWinner(e.id))}
-              className="flex-1 rounded-lg border-2 border-black bg-chamu px-2 py-1 text-xs font-black whitespace-nowrap hover:brightness-95"
-            >
-              🏆 Ganador
-            </button>
-          )}
+        {!e.winner && (
+          <button
+            disabled={pending}
+            onClick={() => start(() => pickWinner(e.id))}
+            className="mt-1.5 w-full rounded-lg border-2 border-black bg-chamu px-2 py-1 text-xs font-black whitespace-nowrap hover:brightness-95"
+          >
+            🏆 Ganador
+          </button>
+        )}
+        <div className="mt-1 flex gap-1">
           {screen && (
             <button
               disabled={pending}
               onClick={() => start(() => setEntryOnScreen(e.id, !e.onScreen))}
               title={e.onScreen ? "Sacar de la pantalla" : "Pasar a la pantalla gigante"}
               aria-label={e.onScreen ? "Sacar de la pantalla" : "Pasar a la pantalla gigante"}
-              className={cn("rounded-lg border-2 border-black px-2 py-1", e.onScreen ? "bg-pop-pink" : "bg-white hover:bg-black/5", e.winner && "flex-1")}
+              className={cn("flex-1 rounded-lg border-2 border-black px-2 py-1", e.onScreen ? "bg-pop-pink" : "bg-white hover:bg-black/5")}
             >
               {e.onScreen ? <MonitorOff className="mx-auto size-4" aria-hidden /> : <Monitor className="mx-auto size-4" aria-hidden />}
             </button>
@@ -229,9 +266,9 @@ function EntryTile({ e, screen, onOpen }: { e: Entry; screen: boolean; onOpen: (
               onClick={() => confirm(`¿Borrar la foto de ${e.name}?`) && start(() => deleteEntry(e.id))}
               aria-label="Borrar foto"
               title="Borrar foto"
-              className="rounded-lg border-2 border-black bg-white px-2 py-1 text-[#d6005c] hover:bg-black/5"
+              className="flex-1 rounded-lg border-2 border-black bg-white px-2 py-1 text-[#d6005c] hover:bg-black/5"
             >
-              <Trash2 className="size-4" aria-hidden />
+              <Trash2 className="mx-auto size-4" aria-hidden />
             </button>
           )}
         </div>

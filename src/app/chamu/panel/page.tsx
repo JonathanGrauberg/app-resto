@@ -38,7 +38,7 @@ export default async function ChamuPanelPage() {
           where: { profile: { banned: false } },
           orderBy: [{ winner: "desc" }, { createdAt: "desc" }],
           take: 40,
-          include: { profile: { select: { name: true } } },
+          include: { profile: { select: { name: true } }, _count: { select: { votes: true } } },
         },
       },
     }),
@@ -57,7 +57,8 @@ export default async function ChamuPanelPage() {
           title: c.title,
           prize: c.prize,
           active: c.active,
-          entries: c.entries.map((e) => ({
+          publicVote: c.publicVote,
+          entries: [...c.entries].sort((a, b) => (c.publicVote ? b._count.votes - a._count.votes : 0)).map((e) => ({
             id: e.id,
             name: e.profile.name,
             photo: e.photoData,
@@ -66,6 +67,7 @@ export default async function ChamuPanelPage() {
             redeemed: !!e.redeemedAt,
             onScreen: e.onScreen,
             at: time(e.createdAt),
+            votes: e._count.votes,
           })),
         }))}
         screen={settings?.chamuScreen ?? true}

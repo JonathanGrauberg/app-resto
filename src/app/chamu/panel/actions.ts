@@ -78,19 +78,20 @@ async function notifyScreen(tenantId: string) {
 const challengeSchema = z.object({
   title: z.string().trim().min(4, "Escribí el reto (ej. Foto con alguien de rojo)").max(80, "Máximo 80 caracteres"),
   prize: z.string().trim().max(40, "Máximo 40 caracteres").optional(),
+  vote: z.enum(["house", "people"]).default("house"),
 });
 
 export async function createChallenge(_: ActionState, formData: FormData): Promise<ActionState> {
   const { tenant } = await admin();
   const parsed = challengeSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail(parsed.error);
-  const { title, prize } = parsed.data;
+  const { title, prize, vote } = parsed.data;
   const country = (await getRegion(tenant.id)).country;
   if (findBlocked(`${title} ${prize ?? ""}`, country, [])) return { error: "El reto tiene palabras que no están permitidas" };
   if ((await db.chamuChallenge.count({ where: { tenantId: tenant.id, active: true } })) >= 6) {
     return { error: "Hay 6 retos activos: pausá alguno antes de sumar otro." };
   }
-  await db.chamuChallenge.create({ data: { tenantId: tenant.id, title, prize: prize || null } });
+  await db.chamuChallenge.create({ data: { tenantId: tenant.id, title, prize: prize || null, publicVote: vote === "people" } });
   await notifyChannel(chamuLobbyChannel(tenant.id));
   refreshRetos(tenant.slug);
   return success("¡Reto publicado!");

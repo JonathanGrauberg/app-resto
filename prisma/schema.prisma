@@ -35,42 +35,42 @@ model Tenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  settings       TenantSettings?
-  modules        TenantModule[]
-  memberships    Membership[]
-  areas          Area[]
-  tables         Table[]
-  tableGroups    TableGroup[]
-  sessions       TableSession[]
-  categories     Category[]
-  products       Product[]
-  orders         Order[]
-  orderItems     OrderItem[]
-  reservations   Reservation[]
-  waitlist       WaitlistEntry[]
-  purchases      Purchase[]
-  walls          Wall[]
-  wallMessages   WallMessage[]
-  chatRooms      ChatRoom[]
-  chatMessages   ChatMessage[]
-  chatInvites    ChatInvite[]
-  chamuProfiles  ChamuProfile[]
-  chamuChats     ChamuChat[]
-  chamuReports   ChamuReport[]
+  settings        TenantSettings?
+  modules         TenantModule[]
+  memberships     Membership[]
+  areas           Area[]
+  tables          Table[]
+  tableGroups     TableGroup[]
+  sessions        TableSession[]
+  categories      Category[]
+  products        Product[]
+  orders          Order[]
+  orderItems      OrderItem[]
+  reservations    Reservation[]
+  waitlist        WaitlistEntry[]
+  purchases       Purchase[]
+  walls           Wall[]
+  wallMessages    WallMessage[]
+  chatRooms       ChatRoom[]
+  chatMessages    ChatMessage[]
+  chatInvites     ChatInvite[]
+  chamuProfiles   ChamuProfile[]
+  chamuChats      ChamuChat[]
+  chamuReports    ChamuReport[]
   chamuChallenges ChamuChallenge[]
-  chamuEntries   ChamuEntry[]
-  events         Event[]
-  notifications  Notification[]
-  translations   Translation[]
-  modifierGroups ModifierGroup[]
+  chamuEntries    ChamuEntry[]
+  events          Event[]
+  notifications   Notification[]
+  translations    Translation[]
+  modifierGroups  ModifierGroup[]
   staffLoginLocks StaffLoginLock[]
-  subscription   Subscription?
+  subscription    Subscription?
   billingPayments BillingPayment[]
-  cartItems      CartItem[]
-  payments       Payment[]
-  cashShifts     CashShift[]
-  staffDevices   StaffDevice[]
-  devicePairings DevicePairing[]
+  cartItems       CartItem[]
+  payments        Payment[]
+  cashShifts      CashShift[]
+  staffDevices    StaffDevice[]
+  devicePairings  DevicePairing[]
 }
 
 /// Cómo se reparten los pedidos para preparar.
@@ -86,45 +86,45 @@ enum MenuTheme {
 }
 
 model TenantSettings {
-  tenantId        String    @id
-  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId          String    @id
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   /// Código para entrar a la demo de Chamu de este local desde /chamu/demo (lo da Yatay a quien pide la demo).
-  chamuDemoPin    String?   @unique
-  tagline         String?
-  description     String?
-  coverImageUrl   String?
-  logoUrl         String?
+  chamuDemoPin      String?   @unique
+  tagline           String?
+  description       String?
+  coverImageUrl     String?
+  logoUrl           String?
   /// Imagen al compartir el enlace (WhatsApp, redes). Si falta: portada → logo.
-  shareImageUrl   String?
-  address         String?
-  phone           String?
-  instagramUrl    String?
-  facebookUrl     String?
-  websiteUrl      String?
-  googleReviewUrl String?
+  shareImageUrl     String?
+  address           String?
+  phone             String?
+  instagramUrl      String?
+  facebookUrl       String?
+  websiteUrl        String?
+  googleReviewUrl   String?
   /// Cuenta del personal (la crea el dueño): usuario + clave para entrar en las compus/tablets del local.
   /// Al entrar con ella se pide el PIN de cada persona. El usuario es único entre todos los locales.
   staffUsername     String?   @unique
   staffPasswordHash String?
   /// Página de enlaces (tipo Linktree) que se ve antes de la carta al escanear el QR de la mesa.
-  linksEnabled    Boolean   @default(false)
+  linksEnabled      Boolean   @default(false)
   /// Fondo: "dark" | "green" | "cream" | "sand" | "cover" (la portada del local, oscurecida).
-  linksTheme      String    @default("dark")
+  linksTheme        String    @default("dark")
   /// Botones: [{ type, enabled, value?, label? }] en orden (ver src/lib/links.ts).
-  links           Json?
+  links             Json?
   /// País: define moneda, zona horaria, medios de pago y textos legales (ver src/lib/region.ts).
-  country         String    @default("ES")
-  currency        String    @default("EUR")
-  locale          String    @default("es-ES")
-  timezone        String    @default("Europe/Madrid")
+  country           String    @default("ES")
+  currency          String    @default("EUR")
+  locale            String    @default("es-ES")
+  timezone          String    @default("Europe/Madrid")
   /// Tema por defecto de la carta pública (el comensal puede cambiarlo).
-  menuTheme       MenuTheme @default(DARK)
+  menuTheme         MenuTheme @default(DARK)
   /// Cocina y barra separadas, o todo a una sola pantalla.
-  prepMode        PrepMode  @default(SEPARATE)
+  prepMode          PrepMode  @default(SEPARATE)
   /// Idiomas adicionales que el tenant decide cargar a mano (ej. ["en","ca"]).
-  extraLocales    String[]  @default([])
+  extraLocales      String[]  @default([])
   /// Horarios de apertura, JSON libre por día: { "mon": [["12:00","16:00"]], ... }
-  openingHours    Json?
+  openingHours      Json?
 
   // Reservas
   /// Franjas en que se puede reservar, por día: { "mon": [["13:00","15:30"],["20:00","23:00"]], ... } (hora de llegada).
@@ -1027,29 +1027,29 @@ enum BillingProvider {
 /// Suscripción de un local: precio mensual, prueba gratis y hasta cuándo está pago.
 /// El estado (prueba, al día, vencido, sin cargo) se calcula con estas fechas (src/lib/billing.ts).
 model Subscription {
-  id          String          @id @default(cuid())
-  tenantId    String          @unique
-  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id           String          @id @default(cuid())
+  tenantId     String          @unique
+  tenant       Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   /// Plan de referencia (src/lib/plans.ts); los módulos se manejan aparte.
-  planId      String?
+  planId       String?
   /// Precio por mes en centavos de `currency`. 0 = sin cargo (demo, cortesía).
-  priceCents  Int             @default(0)
-  currency    String
-  trialEndsAt DateTime?
-  paidUntil   DateTime?
-  provider    BillingProvider @default(MANUAL)
-  providerRef String?
-  notes       String?
-  cancelledAt DateTime?
+  priceCents   Int             @default(0)
+  currency     String
+  trialEndsAt  DateTime?
+  paidUntil    DateTime?
+  provider     BillingProvider @default(MANUAL)
+  providerRef  String?
+  notes        String?
+  cancelledAt  DateTime?
   /// VIP: tiene su plan sin pagar y sin vencimiento (conocidos, locales piloto).
-  vip         Boolean         @default(false)
+  vip          Boolean         @default(false)
   /// Por dónde llegó: "registro" (se anotó solo en la web), "plataforma" (alta manual).
-  source      String?
+  source       String?
   /// Contacto comercial (lo carga el local al registrarse).
   contactPhone String?
-  city        String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  city         String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
 }
 
 /// Código PRO: lo genera el equipo de Yatay después de cerrar la venta y el local lo ingresa
@@ -1124,16 +1124,17 @@ model ChamuProfile {
   expiresAt  DateTime
   createdAt  DateTime @default(now())
 
-  likesSent     ChamuLike[]   @relation("LikeFrom")
-  likesGot      ChamuLike[]   @relation("LikeTo")
-  invitesSent   ChamuInvite[] @relation("ChamuInviteFrom")
-  invitesGot    ChamuInvite[] @relation("ChamuInviteTo")
-  chatsA        ChamuChat[]   @relation("ChamuChatA")
-  chatsB        ChamuChat[]   @relation("ChamuChatB")
-  messages      ChamuMessage[]
-  reportsMade   ChamuReport[] @relation("ChamuReportFrom")
-  reportsGot    ChamuReport[] @relation("ChamuReportTo")
-  entries       ChamuEntry[]
+  likesSent   ChamuLike[]    @relation("LikeFrom")
+  likesGot    ChamuLike[]    @relation("LikeTo")
+  invitesSent ChamuInvite[]  @relation("ChamuInviteFrom")
+  invitesGot  ChamuInvite[]  @relation("ChamuInviteTo")
+  chatsA      ChamuChat[]    @relation("ChamuChatA")
+  chatsB      ChamuChat[]    @relation("ChamuChatB")
+  messages    ChamuMessage[]
+  reportsMade ChamuReport[]  @relation("ChamuReportFrom")
+  reportsGot  ChamuReport[]  @relation("ChamuReportTo")
+  entries     ChamuEntry[]
+  votes       ChamuVote[]
 
   @@unique([tenantId, guestKey])
   @@index([tenantId, expiresAt])
@@ -1221,14 +1222,16 @@ model ChamuReport {
 
 /// Reto de Chamu ("sacate una foto con alguien de rojo"), con un premio opcional. Queda armado para todas las noches.
 model ChamuChallenge {
-  id        String       @id @default(cuid())
-  tenantId  String
-  tenant    Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  title     String
-  prize     String?
-  active    Boolean      @default(true)
-  createdAt DateTime     @default(now())
-  entries   ChamuEntry[]
+  id         String       @id @default(cuid())
+  tenantId   String
+  tenant     Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title      String
+  prize      String?
+  active     Boolean      @default(true)
+  /// true = vota la gente (las fotos las ve todo el Chamu y se votan); false = elige la casa (solo las ve el local).
+  publicVote Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  entries    ChamuEntry[]
 
   @@index([tenantId, active])
 }
@@ -1249,8 +1252,22 @@ model ChamuEntry {
   redeemedAt  DateTime?
   /// La foto que se ve ahora en la pantalla gigante (una sola por local).
   onScreen    Boolean        @default(false)
+  votes       ChamuVote[]
   createdAt   DateTime       @default(now())
 
   @@unique([challengeId, profileId])
   @@index([tenantId, createdAt])
+}
+
+/// Voto de una persona a la foto de otra en un reto "vota la gente" (uno por foto).
+model ChamuVote {
+  id        String       @id @default(cuid())
+  entryId   String
+  entry     ChamuEntry   @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  profileId String
+  profile   ChamuProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([entryId, profileId])
+  @@index([profileId])
 }

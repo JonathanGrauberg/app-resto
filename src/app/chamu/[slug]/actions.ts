@@ -332,3 +332,24 @@ export async function removeEntry(slug: string, challengeId: string): Promise<Re
   revalidatePath("/chamu/panel");
   return { ok: "Sacaste tu foto" };
 }
+
+/** Votar (o sacar el voto) la foto de otra persona en un reto donde vota la gente. */
+export async function toggleVote(slug: string, entryId: string): Promise<Result> {
+  const m = await me(slug);
+  if ("error" in m) return { error: m.error };
+  const { ctx, p } = m;
+  const e = await db.chamuEntry.findFirst({
+    where: { id: entryId, tenantId: ctx.tenant.id, challenge: { active: true, publicVote: true }, profile: { banned: false } },
+    select: { id: true, profileId: true },
+  });
+  if (!e) return { error: "Esa foto ya no está" };
+  if (e.profileId === p.id) return { error: "No podés votar tu propia foto 😅" };
+  const key = { entryId_profileId: { entryId: e.id, profileId: p.id } };
+  const had = await db.chamuVote.findUnique({ where: key });
+  if (had) await db.chamuVote.delete({ where: key });
+  else await db.chamuVote.create({ data: { entryId: e.id, profileId: p.id } });
+  await notifyChannel(chamuLobbyChannel(ctx.tenant.id));
+  revalidatePath(`/chamu/${slug}/retos`);
+  revalidatePath("/chamu/panel");
+  return { ok: had ? "Voto sacado" : "¡Votado! ❤️" };
+}

@@ -18,7 +18,7 @@ export default async function RetosPage({ params }: PageProps<"/chamu/[slug]/ret
   const me = await touchProfile(ctx.tenant.id);
   if (!me || me.banned) redirect(`/chamu/${slug}`);
 
-  const [challenges, mine, winners] = await Promise.all([
+  const [challenges, mine, winners, gallery] = await Promise.all([
     db.chamuChallenge.findMany({
       where: { tenantId: ctx.tenant.id, active: true },
       orderBy: { createdAt: "asc" },
@@ -30,6 +30,21 @@ export default async function RetosPage({ params }: PageProps<"/chamu/[slug]/ret
       orderBy: { createdAt: "desc" },
       select: { id: true, profile: { select: { name: true } }, challenge: { select: { title: true } } },
       take: 10,
+    }),
+    // Fotos para votar (solo de los retos donde vota la gente).
+    db.chamuEntry.findMany({
+      where: { tenantId: ctx.tenant.id, challenge: { active: true, publicVote: true }, profile: { banned: false } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        challengeId: true,
+        photoData: true,
+        profileId: true,
+        winner: true,
+        profile: { select: { name: true } },
+        _count: { select: { votes: true } },
+        votes: { where: { profileId: me.id }, select: { id: true } },
+      },
     }),
   ]);
   const byChallenge = new Map(mine.map((e) => [e.challengeId, e]));
@@ -58,8 +73,8 @@ export default async function RetosPage({ params }: PageProps<"/chamu/[slug]/ret
         })}
 
         <p className="text-sm text-white/70">
-          Sacá la foto con la cámara y mandala. <b className="text-white">Solo la ve el local</b>: elige al ganador y, si quiere, la pasa por la pantalla. Si salen otras
-          personas, que estén de acuerdo.
+          Sacá la foto con la cámara y mandala. En los retos <b className="text-white">🏠 Elige la casa</b> la foto solo la ve el local; en los de{" "}
+          <b className="text-white">❤️ Vota la gente</b> la ve todo el Chamu y se vota. Si salen otras personas, que estén de acuerdo.
         </p>
 
         {challenges.length === 0 ? (
@@ -76,8 +91,19 @@ export default async function RetosPage({ params }: PageProps<"/chamu/[slug]/ret
                   key={c.id}
                   slug={slug}
                   index={i}
-                  challenge={{ id: c.id, title: c.title, prize: c.prize, count: c._count.entries }}
+                  challenge={{ id: c.id, title: c.title, prize: c.prize, count: c._count.entries, publicVote: c.publicVote }}
                   entry={e ? { photo: e.photoData, winner: e.winner, onScreen: e.onScreen } : null}
+                  gallery={gallery
+                    .filter((g) => g.challengeId === c.id)
+                    .map((g) => ({
+                      id: g.id,
+                      photo: g.photoData,
+                      name: g.profile.name,
+                      votes: g._count.votes,
+                      voted: g.votes.length > 0,
+                      mine: g.profileId === me.id,
+                      winner: g.winner,
+                    }))}
                 />
               );
             })}
