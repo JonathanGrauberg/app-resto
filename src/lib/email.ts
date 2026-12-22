@@ -7,15 +7,18 @@ import { BRAND } from "@/lib/brand";
  * Con el dominio de prueba de Resend (onboarding@resend.dev) solo llega al email de la cuenta de Resend;
  * para clientes reales hay que verificar el dominio propio y poner EMAIL_FROM.
  */
-export async function sendEmail(msg: { to: string; subject: string; html: string; replyTo?: string | null }) {
+export async function sendEmail(msg: { to: string; subject: string; html: string; replyTo?: string | null; fromName?: string }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { skipped: true as const };
+  // EMAIL_FROM = "Nombre <direccion>": con `fromName` se cambia solo el nombre (ej. "Yatay" en vez de "Reservas").
+  const configured = process.env.EMAIL_FROM || `${BRAND.emailFromName} <onboarding@resend.dev>`;
+  const address = configured.match(/<([^>]+)>/)?.[1] ?? configured;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || `${BRAND.emailFromName} <onboarding@resend.dev>`,
+        from: msg.fromName ? `${msg.fromName} <${address}>` : configured,
         to: [msg.to],
         subject: msg.subject,
         html: msg.html,

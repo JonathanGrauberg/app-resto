@@ -8,6 +8,8 @@ import { verifySecret } from "@/lib/auth/password";
 import { createSession, destroySession, getSession } from "@/lib/auth/session";
 import { ADMIN_ROLES, hasRole, staffHome } from "@/lib/auth/permissions";
 import { redeemProCode } from "@/lib/pro";
+import { hasModule } from "@/lib/modules";
+import { isChamuOnly } from "@/lib/chamu/data";
 
 export type LoginState = { error?: string } | undefined;
 
@@ -17,6 +19,8 @@ const credentials = z.object({
   next: z.string().optional(),
   /** Código PRO opcional: se activa apenas entra (solo dueño o admin del local). */
   code: z.string().trim().max(20).optional(),
+  /** "chamu": entró desde el login de Chamu → va al panel de Chamu si el local lo tiene. */
+  via: z.string().optional(),
 });
 
 /** Solo permite redirecciones internas. */
@@ -35,7 +39,7 @@ export async function loginWithPassword(_: LoginState, formData: FormData): Prom
 
   const parsed = credentials.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  const { email, password, next, code } = parsed.data;
+  const { email, password, next, code, via } = parsed.data;
 
   const user = await db.user.findUnique({
     where: { email },
@@ -66,6 +70,11 @@ export async function loginWithPassword(_: LoginState, formData: FormData): Prom
     redirect(`/admin/plan?pro=${r.ok ? "1" : "0"}`);
   }
 
+  if (!safeNext(next) && membership && hasRole(membership, ADMIN_ROLES)) {
+    // Locales con solo Chamu (boliches, eventos), o quien entra desde el login de Chamu: al panel de Chamu.
+    const chamu = via === "chamu" ? await hasModule(membership.tenantId, "MURO") : await isChamuOnly(membership.tenantId);
+    if (chamu) redirect("/chamu/panel");
+  }
   redirect(safeNext(next) ?? (membership ? staffHome(membership.role) : "/platform"));
 }
 

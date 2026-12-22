@@ -21,7 +21,16 @@ export default async function ScreenPage({ params, searchParams }: PageProps<"/[
   const wall = await db.wall.findFirst({ where: { screenToken: token, tenantId: ctx.tenant.id } });
   if (!wall) notFound();
   const messages = await db.wallMessage.findMany({ where: { wallId: wall.id, status: "VISIBLE" }, orderBy: { createdAt: "desc" }, take: 8 });
-  const joinUrl = `${await baseUrl()}/${slug}/muro/${wall.code}`;
+  // La pantalla de Chamu (app aparte) invita a entrar a Chamu, no a un muro de evento.
+  const isChamu = (await db.tenantSettings.findUnique({ where: { tenantId: ctx.tenant.id }, select: { chamuWallId: true } }))?.chamuWallId === wall.id;
+  const joinUrl = isChamu ? `${await baseUrl()}/chamu/${slug}` : `${await baseUrl()}/${slug}/muro/${wall.code}`;
+  // Foto de un reto que el local eligió pasar por la pantalla.
+  const spotlight = isChamu
+    ? await db.chamuEntry.findFirst({
+        where: { tenantId: ctx.tenant.id, onScreen: true, profile: { banned: false } },
+        select: { id: true, photoData: true, winner: true, profile: { select: { name: true } }, challenge: { select: { title: true } } },
+      })
+    : null;
   const qr = await QRCode.toString(joinUrl, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } });
 
   return (
@@ -31,10 +40,16 @@ export default async function ScreenPage({ params, searchParams }: PageProps<"/[
       overlay={modo === "overlay"}
       venue={ctx.tenant.name}
       videoUrl={wall.videoUrl}
-      event={wall.name}
+      event={isChamu ? "Escaneá y entrá al Chamu" : wall.name}
       qr={qr}
       joinHost={joinUrl.replace(/^https?:\/\//, "").replace(/\/muro\/.*/, "")}
       messages={messages.map((m) => ({ id: m.id, author: m.authorName, text: m.text }))}
+      qrLabel={isChamu ? "Escaneá y entrá al Chamu" : undefined}
+      spotlight={
+        spotlight
+          ? { id: spotlight.id, photo: spotlight.photoData, name: spotlight.profile.name, title: spotlight.challenge.title, winner: spotlight.winner }
+          : null
+      }
     />
   );
 }

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { KeyRound } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { Card } from "@/components/ui/card";
+import { FormSuccess } from "@/components/ui/field";
 import { BRAND } from "@/lib/brand";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { next } = await searchParams;
+  const { next, clave } = await searchParams;
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-10">
@@ -20,6 +21,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </Link>
           <p className="mt-1 text-sm text-muted">{BRAND.tagline}</p>
         </div>
+        {clave === "nueva" && <FormSuccess message="Listo, guardamos tu contraseña nueva. Entrá con ella." />}
         <Card className="p-5 sm:p-6">
           <LoginForm next={typeof next === "string" ? next : undefined} />
         </Card>

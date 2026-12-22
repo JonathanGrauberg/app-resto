@@ -7,6 +7,7 @@ import { cn } from "@/lib/format";
 import { useLive } from "@/lib/realtime/use-live";
 
 type Msg = { id: string; author: string; text: string };
+type Spotlight = { id: string; photo: string; name: string; title: string; winner: boolean };
 
 /** Mensajes grandes que entran desde abajo; el más nuevo, destacado. Se actualiza solo. */
 export function ScreenView({
@@ -19,6 +20,8 @@ export function ScreenView({
   qr,
   joinHost,
   messages,
+  spotlight = null,
+  qrLabel = "Escaneá y escribí en el muro",
 }: {
   code: string;
   channel: string;
@@ -29,6 +32,9 @@ export function ScreenView({
   qr: string;
   joinHost: string;
   messages: Msg[];
+  /** Foto de un reto de Chamu destacada por el local. */
+  spotlight?: Spotlight | null;
+  qrLabel?: string;
 }) {
   const [full, setFull] = useState(false);
   // Los navegadores solo dejan arrancar el video sin sonido; el sonido se activa con un toque.
@@ -66,6 +72,23 @@ export function ScreenView({
             <h1 className="text-[4.5vw] font-black leading-none tracking-tight">{event}</h1>
           </header>
         )}
+        {spotlight && !overlay && (
+          // Foto de un reto: grande, a la derecha de los mensajes.
+          <figure
+            key={spotlight.id}
+            className="absolute top-1/2 right-[2vw] w-[30vw] -translate-y-1/2 rotate-[-2deg] animate-fade-up rounded-[1.4vw] bg-[#fcee21] p-[1vw] pb-[0.8vw] text-black shadow-2xl"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={spotlight.photo} alt={`Foto de ${spotlight.name}`} className="aspect-square w-full rounded-[0.9vw] object-cover" />
+            <figcaption className="pt-[0.8vw] text-center leading-tight">
+              <span className="block text-[2vw] font-black">
+                {spotlight.winner ? "🏆 " : "📸 "}
+                {spotlight.name}
+              </span>
+              <span className="block text-[1.2vw] font-semibold opacity-70">{spotlight.title}</span>
+            </figcaption>
+          </figure>
+        )}
         {list.length === 0 && !overlay && <p className="text-[2vw] text-white/60">Escaneá el QR y escribí el primer mensaje 🎉</p>}
         {list.map((m, i) => {
           const newest = i === list.length - 1;
@@ -73,8 +96,10 @@ export function ScreenView({
             <div
               key={m.id}
               className={cn(
-                "w-fit max-w-full animate-fade-up rounded-[1.5vw] px-[1.6vw] py-[0.9vw] shadow-2xl",
+                "w-fit animate-fade-up rounded-[1.5vw] px-[1.6vw] py-[0.9vw] shadow-2xl",
                 newest ? "bg-[#e2bd7a] text-[#17130d]" : "bg-black/70 text-white backdrop-blur",
+                // Con una foto destacada, los mensajes le dejan lugar.
+                spotlight && !overlay ? "max-w-[40vw]" : "max-w-full",
                 // Los más viejos se van apagando.
                 !newest && i < list.length - 4 && "opacity-60",
               )}
@@ -91,7 +116,7 @@ export function ScreenView({
           <div className="rounded-[1.5vw] bg-white p-[1.2vw]">
             <div className="size-[15vw] [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: qr }} />
           </div>
-          <p className="text-center text-[1.5vw] font-bold leading-tight">Escaneá y escribí en el muro</p>
+          <p className="text-center text-[1.5vw] font-bold leading-tight">{qrLabel}</p>
           <p className="text-center text-[1vw] text-white/50">{joinHost}</p>
         </aside>
       )}

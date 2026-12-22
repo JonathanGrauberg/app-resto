@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { BrandMark } from "./brand-mark";
 import { NavLinks, type NavIcon } from "./nav-links";
@@ -54,7 +54,9 @@ export function AppShell({
         </div>
         <NavLinks items={nav} variant="side" />
         <div className="mt-auto border-t border-line p-3">
-          <p className="truncate px-2 pb-2 text-sm text-muted">{userName}</p>
+          <Link href="/cuenta" title="Tu cuenta" className="block truncate rounded-lg px-2 pb-2 text-sm text-muted hover:text-ink">
+            {userName}
+          </Link>
           <form action={logout}>
             <button className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-ink/5">
               <LogOut className="size-4" aria-hidden /> Salir
@@ -72,11 +74,16 @@ export function AppShell({
             {pro ? <ProBadge vip={pro.vip} className="mt-0.5" /> : subtitle && <p className="truncate text-xs text-muted">{subtitle}</p>}
             </div>
           </div>
+          <div className="flex items-center">
+          <Link href="/cuenta" aria-label="Tu cuenta" className="rounded-lg p-2 hover:bg-ink/5">
+            <UserRound className="size-5" aria-hidden />
+          </Link>
           <form action={logout}>
             <button aria-label="Salir" className="rounded-lg p-2 hover:bg-ink/5">
               <LogOut className="size-5" aria-hidden />
             </button>
           </form>
+          </div>
         </header>
 
         <main className="flex-1 px-4 py-5 pb-24 sm:px-6 md:py-8 md:pb-8 lg:px-10 print:p-0">{children}</main>

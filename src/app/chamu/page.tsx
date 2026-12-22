@@ -1,21 +1,21 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Montserrat, Press_Start_2P } from "next/font/google";
 import { HeartHandshake, MessageCircle, Monitor, PartyPopper, QrCode, ShieldCheck, Sparkles } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { ChamuMark } from "@/components/chamu-mark";
 import { BRAND, CHAMU } from "@/lib/brand";
 import { cn } from "@/lib/format";
 import { ChamuSplash } from "./chamu-splash";
+import { chamuFont, chamuPixel } from "./fonts";
 
 export const metadata: Metadata = {
   title: { absolute: `${CHAMU.name} · ${CHAMU.tagline}` },
   description: "Pantalla gigante, chat de mesa y chamullos entre mesas para bares, boliches, casamientos y eventos. Una app de Yatay.",
 };
 
-const font = Montserrat({ weight: ["500", "700", "800", "900"], subsets: ["latin"] });
-const pixel = Press_Start_2P({ weight: "400", subsets: ["latin"] });
+const font = chamuFont;
+const pixel = chamuPixel;
 
 /** Borde negro grueso + sombra dura: la base del estilo pop. */
 const pop = "border-[3px] border-black shadow-[6px_6px_0_#000]";
@@ -54,8 +54,8 @@ export default function ChamuPage() {
           <span className="mr-auto inline-flex items-center gap-2 text-2xl font-black tracking-tight">
             <ChamuMark className="h-9" outline={false} /> CHAMU
           </span>
-          <Link href="/login" className={cn(btn, "bg-chamu px-4 py-2 text-sm shadow-[4px_4px_0_#000]")}>
-            Iniciar sesión
+          <Link href="/chamu/entrar" className={cn(btn, "bg-chamu px-4 py-2 text-sm shadow-[4px_4px_0_#000]")}>
+            Soy un local
           </Link>
         </div>
       </header>

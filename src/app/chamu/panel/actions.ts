@@ -1,0 +1,162 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { fail, success, type ActionState } from "@/lib/actions";
+import { requireTenantRole } from "@/lib/auth/guards";
+import { ADMIN_ROLES } from "@/lib/auth/permissions";
+import { destroySession } from "@/lib/auth/session";
+import { db } from "@/lib/db";
+import { confirmImage, deleteImageByUrl } from "@/lib/storage";
+import { randomInt } from "node:crypto";
+import { findBlocked } from "@/lib/muro/filter";
+import { getRegion } from "@/lib/region-server";
+import { chamuLobbyChannel, chamuPersonChannel, notifyChannel, wallChannel } from "@/lib/realtime/server";
+
+/** Salir del panel de Chamu: vuelve al login de Chamu. */
+export async function logoutChamu() {
+  await destroySession();
+  redirect("/chamu/entrar");
+}
+
+const schema = z.object({
+  name: z.string().trim().min(2, "Nombre demasiado corto").max(60),
+  /** "" = sin cambios · "remove" = quitar · clave = imagen nueva ya subida. */
+  coverKey: z.string().default(""),
+});
+
+/** Lo único que hace falta configurar: cómo se llama el local y la foto de fondo de la bienvenida. */
+export async function saveChamuVenue(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { tenant } = await requireTenantRole(ADMIN_ROLES, "MURO");
+  const parsed = schema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return fail(parsed.error);
+  const { name, coverKey } = parsed.data;
+
+  const previous = await db.tenantSettings.findUnique({ where: { tenantId: tenant.id }, select: { coverImageUrl: true } });
+  let cover: string | null | undefined;
+  if (coverKey === "remove") cover = null;
+  else if (coverKey) {
+    cover = await confirmImage(tenant.id, coverKey);
+    if (!cover) return { error: "No se pudo guardar la foto. Probá subirla de nuevo." };
+  }
+
+  await db.$transaction([
+    db.tenant.update({ where: { id: tenant.id }, data: { name } }),
+    ...(cover !== undefined
+      ? [db.tenantSettings.upsert({ where: { tenantId: tenant.id }, update: { coverImageUrl: cover }, create: { tenantId: tenant.id, coverImageUrl: cover } })]
+      : []),
+  ]);
+  if (cover !== undefined && previous?.coverImageUrl && previous.coverImageUrl !== cover) await deleteImageByUrl(tenant.id, previous.coverImageUrl);
+
+  revalidatePath("/chamu/panel");
+  revalidatePath(`/chamu/${tenant.slug}`, "layout");
+  revalidatePath(`/${tenant.slug}`, "layout");
+  return success("Guardado");
+}
+
+// ─────────────────────────────────────────────────────────────
+// Retos
+// ─────────────────────────────────────────────────────────────
+
+const admin = () => requireTenantRole(ADMIN_ROLES, "MURO");
+
+function refreshRetos(slug: string) {
+  revalidatePath("/chamu/panel");
+  revalidatePath(`/chamu/${slug}`, "layout");
+}
+
+/** Avisa a la pantalla de Chamu que cambió la foto destacada. */
+async function notifyScreen(tenantId: string) {
+  const wallId = (await db.tenantSettings.findUnique({ where: { tenantId }, select: { chamuWallId: true } }))?.chamuWallId;
+  if (wallId) await notifyChannel(wallChannel(tenantId, wallId));
+}
+
+const challengeSchema = z.object({
+  title: z.string().trim().min(4, "Escribí el reto (ej. Foto con alguien de rojo)").max(80, "Máximo 80 caracteres"),
+  prize: z.string().trim().max(40, "Máximo 40 caracteres").optional(),
+});
+
+export async function createChallenge(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { tenant } = await admin();
+  const parsed = challengeSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return fail(parsed.error);
+  const { title, prize } = parsed.data;
+  const country = (await getRegion(tenant.id)).country;
+  if (findBlocked(`${title} ${prize ?? ""}`, country, [])) return { error: "El reto tiene palabras que no están permitidas" };
+  if ((await db.chamuChallenge.count({ where: { tenantId: tenant.id, active: true } })) >= 6) {
+    return { error: "Hay 6 retos activos: pausá alguno antes de sumar otro." };
+  }
+  await db.chamuChallenge.create({ data: { tenantId: tenant.id, title, prize: prize || null } });
+  await notifyChannel(chamuLobbyChannel(tenant.id));
+  refreshRetos(tenant.slug);
+  return success("¡Reto publicado!");
+}
+
+/** Pausar o volver a activar un reto (las fotos de esta noche quedan). */
+export async function setChallengeActive(id: string, active: boolean) {
+  const { tenant } = await admin();
+  await db.chamuChallenge.updateMany({ where: { id, tenantId: tenant.id }, data: { active } });
+  await notifyChannel(chamuLobbyChannel(tenant.id));
+  refreshRetos(tenant.slug);
+}
+
+export async function deleteChallenge(id: string) {
+  const { tenant } = await admin();
+  await db.chamuChallenge.deleteMany({ where: { id, tenantId: tenant.id } });
+  await notifyChannel(chamuLobbyChannel(tenant.id));
+  await notifyScreen(tenant.id);
+  refreshRetos(tenant.slug);
+}
+
+/** Código corto y fácil de leer en voz alta (sin 0/O ni 1/I). */
+function voucherCode() {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return "CH-" + Array.from({ length: 4 }, () => abc[randomInt(abc.length)]).join("");
+}
+
+/** Elegir ganador: le llega el premio con un código para mostrar en la barra. */
+export async function pickWinner(entryId: string) {
+  const { tenant } = await admin();
+  const e = await db.chamuEntry.findFirst({ where: { id: entryId, tenantId: tenant.id } });
+  if (!e || e.winner) return;
+  await db.chamuEntry.update({ where: { id: e.id }, data: { winner: true, voucherCode: voucherCode() } });
+  await notifyChannel(chamuPersonChannel(tenant.id, e.profileId));
+  await notifyChannel(chamuLobbyChannel(tenant.id));
+  refreshRetos(tenant.slug);
+}
+
+/** Pasar una foto a la pantalla gigante (reemplaza a la que estaba) o sacarla. */
+export async function setEntryOnScreen(entryId: string, on: boolean) {
+  const { tenant } = await admin();
+  const e = await db.chamuEntry.findFirst({ where: { id: entryId, tenantId: tenant.id } });
+  if (!e) return;
+  await db.$transaction([
+    db.chamuEntry.updateMany({ where: { tenantId: tenant.id, onScreen: true }, data: { onScreen: false } }),
+    ...(on ? [db.chamuEntry.update({ where: { id: e.id }, data: { onScreen: true } })] : []),
+  ]);
+  await notifyScreen(tenant.id);
+  await notifyChannel(chamuPersonChannel(tenant.id, e.profileId));
+  refreshRetos(tenant.slug);
+}
+
+/** Borrar una foto que no corresponde. */
+export async function deleteEntry(entryId: string) {
+  const { tenant } = await admin();
+  const e = await db.chamuEntry.findFirst({ where: { id: entryId, tenantId: tenant.id } });
+  if (!e) return;
+  await db.chamuEntry.delete({ where: { id: e.id } });
+  if (e.onScreen) await notifyScreen(tenant.id);
+  await notifyChannel(chamuPersonChannel(tenant.id, e.profileId));
+  refreshRetos(tenant.slug);
+}
+
+/** El personal marca el premio como entregado. */
+export async function redeemVoucher(entryId: string) {
+  const { tenant } = await admin();
+  const e = await db.chamuEntry.findFirst({ where: { id: entryId, tenantId: tenant.id, winner: true, redeemedAt: null } });
+  if (!e) return;
+  await db.chamuEntry.update({ where: { id: e.id }, data: { redeemedAt: new Date() } });
+  await notifyChannel(chamuPersonChannel(tenant.id, e.profileId));
+  refreshRetos(tenant.slug);
+}

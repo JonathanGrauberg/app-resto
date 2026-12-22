@@ -54,6 +54,11 @@ model Tenant {
   chatRooms      ChatRoom[]
   chatMessages   ChatMessage[]
   chatInvites    ChatInvite[]
+  chamuProfiles  ChamuProfile[]
+  chamuChats     ChamuChat[]
+  chamuReports   ChamuReport[]
+  chamuChallenges ChamuChallenge[]
+  chamuEntries   ChamuEntry[]
   events         Event[]
   notifications  Notification[]
   translations   Translation[]
@@ -140,6 +145,10 @@ model TenantSettings {
   waitlistHoldMin    Int      @default(90)
   /// Muro y chat: palabras que el local agrega a la lista de no permitidas.
   blockedWords       String[] @default([])
+  /// Chamu del local: ¿se puede escribir a la pantalla gigante desde la app?
+  chamuScreen        Boolean  @default(true)
+  /// Muro permanente que usa la pantalla de Chamu (se crea solo la primera vez).
+  chamuWallId        String?
 }
 
 model TenantModule {
@@ -173,8 +182,9 @@ model User {
   isPlatformAdmin Boolean  @default(false)
   createdAt       DateTime @default(now())
 
-  memberships Membership[]
-  sessions    AuthSession[]
+  memberships    Membership[]
+  sessions       AuthSession[]
+  passwordResets PasswordReset[]
 }
 
 /// Pertenencia de un usuario a un tenant con un rol. El PIN es por tenant.
@@ -198,6 +208,20 @@ model Membership {
 
   @@unique([tenantId, userId])
   @@index([tenantId, role])
+}
+
+/// Link para elegir una contraseña nueva ("¿Te olvidaste la contraseña?"). Se guarda solo el hash del token.
+/// Vence en 1 hora y sirve una sola vez.
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model AuthSession {
@@ -1059,4 +1083,163 @@ model BillingPayment {
   createdAt   DateTime @default(now())
 
   @@index([tenantId, paidAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Chamu (app aparte, estilo boliche): la gente entra con el QR del local, sin mesas.
+// Todo dura una noche: al vencer el perfil se borran sus likes, invitaciones y chats.
+
+/// Persona en el Chamu del local esta noche (sin cuenta: la identifica la cookie del muro).
+model ChamuProfile {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// Id de la cookie (ar_muro).
+  guestKey   String
+  name       String
+  /// Frase corta del perfil (opcional).
+  bio        String?
+  /// Foto sacada con la cámara en el momento (JPEG chico como data URL). Opcional: si no, el cubo.
+  photoData  String?
+  /// Color del cubo cuando no hay foto (0..4).
+  avatar     Int      @default(0)
+  /// Modo invisible: está, pero no aparece en "Gente".
+  hidden     Boolean  @default(false)
+  /// El local lo sacó de la noche.
+  banned     Boolean  @default(false)
+  /// Perfiles que bloqueó (no se ven entre sí ni se pueden escribir).
+  blockedIds String[] @default([])
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  likesSent     ChamuLike[]   @relation("LikeFrom")
+  likesGot      ChamuLike[]   @relation("LikeTo")
+  invitesSent   ChamuInvite[] @relation("ChamuInviteFrom")
+  invitesGot    ChamuInvite[] @relation("ChamuInviteTo")
+  chatsA        ChamuChat[]   @relation("ChamuChatA")
+  chatsB        ChamuChat[]   @relation("ChamuChatB")
+  messages      ChamuMessage[]
+  reportsMade   ChamuReport[] @relation("ChamuReportFrom")
+  reportsGot    ChamuReport[] @relation("ChamuReportTo")
+  entries       ChamuEntry[]
+
+  @@unique([tenantId, guestKey])
+  @@index([tenantId, expiresAt])
+}
+
+model ChamuLike {
+  id        String       @id @default(cuid())
+  fromId    String
+  from      ChamuProfile @relation("LikeFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId      String
+  to        ChamuProfile @relation("LikeTo", fields: [toId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([fromId, toId])
+  @@index([toId])
+}
+
+/// Invitación a chatear (con o sin brindis). Nadie te escribe si no aceptás.
+model ChamuInvite {
+  id          String           @id @default(cuid())
+  fromId      String
+  from        ChamuProfile     @relation("ChamuInviteFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId        String
+  to          ChamuProfile     @relation("ChamuInviteTo", fields: [toId], references: [id], onDelete: Cascade)
+  brindis     Boolean          @default(false)
+  status      ChatInviteStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  respondedAt DateTime?
+
+  @@index([toId, status])
+  @@index([fromId, createdAt])
+}
+
+/// Chat de a dos (se abre cuando aceptan la invitación).
+model ChamuChat {
+  id        String         @id @default(cuid())
+  tenantId  String
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  aId       String
+  a         ChamuProfile   @relation("ChamuChatA", fields: [aId], references: [id], onDelete: Cascade)
+  bId       String
+  b         ChamuProfile   @relation("ChamuChatB", fields: [bId], references: [id], onDelete: Cascade)
+  /// Hasta cuándo leyó cada uno (para marcar no leídos).
+  aReadAt   DateTime       @default(now())
+  bReadAt   DateTime       @default(now())
+  /// Se cerró (alguien bloqueó): no se puede escribir más.
+  closedAt  DateTime?
+  createdAt DateTime       @default(now())
+  lastAt    DateTime       @default(now())
+  messages  ChamuMessage[]
+
+  @@unique([aId, bId])
+  @@index([bId])
+}
+
+model ChamuMessage {
+  id        String       @id @default(cuid())
+  chatId    String
+  chat      ChamuChat    @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  fromId    String
+  from      ChamuProfile @relation(fields: [fromId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime     @default(now())
+
+  @@index([chatId, createdAt])
+}
+
+/// Reporte de una persona (lo ve el local en el panel de Chamu).
+model ChamuReport {
+  id         String       @id @default(cuid())
+  tenantId   String
+  tenant     Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fromId     String
+  from       ChamuProfile @relation("ChamuReportFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId       String
+  to         ChamuProfile @relation("ChamuReportTo", fields: [toId], references: [id], onDelete: Cascade)
+  reason     String
+  /// Últimos mensajes del chat entre los dos, copiados al reportar (para que el local revise).
+  context    String?
+  resolvedAt DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([tenantId, resolvedAt])
+}
+
+/// Reto de Chamu ("sacate una foto con alguien de rojo"), con un premio opcional. Queda armado para todas las noches.
+model ChamuChallenge {
+  id        String       @id @default(cuid())
+  tenantId  String
+  tenant    Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title     String
+  prize     String?
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  entries   ChamuEntry[]
+
+  @@index([tenantId, active])
+}
+
+/// Foto que alguien mandó para un reto (una por persona y reto). Se borra con el perfil al terminar la noche.
+model ChamuEntry {
+  id          String         @id @default(cuid())
+  tenantId    String
+  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  challengeId String
+  challenge   ChamuChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  profileId   String
+  profile     ChamuProfile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  photoData   String
+  winner      Boolean        @default(false)
+  /// Código del premio para mostrar en la barra.
+  voucherCode String?
+  redeemedAt  DateTime?
+  /// La foto que se ve ahora en la pantalla gigante (una sola por local).
+  onScreen    Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+
+  @@unique([challengeId, profileId])
+  @@index([tenantId, createdAt])
 }

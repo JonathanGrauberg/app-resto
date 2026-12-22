@@ -10,6 +10,7 @@ import { periodOf, purchaseSummary } from "@/lib/purchases";
 import { formatMoney } from "@/lib/region";
 import { getRegion } from "@/lib/region-server";
 import { cn } from "@/lib/format";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = { title: "Inicio" };
 
@@ -25,6 +26,8 @@ export default async function AdminHome() {
     tdb.tableSession.count({ where: { status: { not: "CLOSED" } } }),
     getEnabledModules(tenant.id),
   ]);
+  // Local con solo Chamu (boliche, evento): su inicio es el panel de Chamu, no el de Yatay.
+  if (modules.size === 1 && modules.has("MURO")) redirect("/chamu/panel");
 
   // Compras: vendido vs comprado de la semana y del mes, a la vista apenas se entra.
   const region = await getRegion(tenant.id);

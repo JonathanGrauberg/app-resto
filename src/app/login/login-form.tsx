@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { FormError, Input, Label } from "@/components/ui/field";
 import { ProCrown } from "@/components/pro-badge";
@@ -17,7 +18,12 @@ export function LoginForm({ next }: { next?: string }) {
         <Input id="email" name="email" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
       </div>
       <div>
-        <Label htmlFor="password">Contraseña</Label>
+        <div className="flex items-baseline justify-between gap-2">
+          <Label htmlFor="password">Contraseña</Label>
+          <Link href="/login/recuperar" className="text-xs font-medium text-brand">
+            ¿Te la olvidaste?
+          </Link>
+        </div>
         <Input id="password" name="password" type="password" autoComplete="current-password" required />
       </div>
       <details className="rounded-xl border border-line px-3 py-2.5">

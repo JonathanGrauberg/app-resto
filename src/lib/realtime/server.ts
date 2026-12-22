@@ -54,6 +54,10 @@ export const tableChannel = (tenantId: string, sessionId: string) => `t:${tenant
 export const wallChannel = (tenantId: string, wallId: string) => `t:${tenantId}:muro:${wallId}`;
 /** Chat de una mesa o grupo. */
 export const chatChannel = (tenantId: string, roomId: string) => `t:${tenantId}:chat:${roomId}`;
+/** Chamu (app aparte): la lista de gente del local, los avisos de una persona y un chat de a dos. */
+export const chamuLobbyChannel = (tenantId: string) => `t:${tenantId}:chamu`;
+export const chamuPersonChannel = (tenantId: string, profileId: string) => `t:${tenantId}:chamu:p:${profileId}`;
+export const chamuChatChannel = (tenantId: string, chatId: string) => `t:${tenantId}:chamu:c:${chatId}`;
 
 let rest: Ably.Rest | null = null;
 export function realtimeEnabled() {

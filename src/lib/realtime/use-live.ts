@@ -19,7 +19,7 @@ export function useLive({
   fallbackMs = 15_000,
   onEvent,
 }: {
-  scope: "staff" | "mesa" | "muro" | "chat";
+  scope: "staff" | "mesa" | "muro" | "chat" | "chamu" | "chamuchat";
   slug?: string;
   /** Muro / chat: código del QR o de la pantalla. */
   code?: string;

@@ -10,7 +10,9 @@ import { roomGone, wallPhase } from "@/lib/muro/data";
 import { MURO_RULES } from "@/lib/muro/filter";
 import { getRegion } from "@/lib/region-server";
 import { db } from "@/lib/db";
+import { cleanupNight, ensureChamuWall, eventWallsUntil, onlineSince } from "@/lib/chamu/data";
 import { BlockedWordsForm, NewGroup, NewWallForm } from "./forms";
+import { ChamuPanel } from "./chamu-panel";
 
 export const metadata: Metadata = { title: "Chamu" };
 
@@ -25,13 +27,26 @@ export default async function MuroPage() {
   const { tdb, tenant } = await requireTenantRole(ADMIN_ROLES, "MURO");
   const region = await getRegion(tenant.id);
   const [walls, rooms, settings] = await Promise.all([
-    tdb.wall.findMany({ orderBy: { startsAt: "desc" }, take: 40, include: { _count: { select: { messages: true } } } }),
+    tdb.wall.findMany({ where: { endsAt: { lt: eventWallsUntil() } }, orderBy: { startsAt: "desc" }, take: 40, include: { _count: { select: { messages: true } } } }),
     tdb.chatRoom.findMany({
       where: { closedAt: null },
       orderBy: { createdAt: "desc" },
       include: { messages: { select: { reportedBy: true, hidden: true } } },
     }),
-    db.tenantSettings.findUnique({ where: { tenantId: tenant.id }, select: { blockedWords: true } }),
+    db.tenantSettings.findUnique({ where: { tenantId: tenant.id }, select: { blockedWords: true, chamuScreen: true, chamuWallId: true } }),
+  ]);
+  // Chamu del local (app aparte): su muro permanente no se lista con los eventos.
+  await cleanupNight(tenant.id);
+  const chamuWall = await ensureChamuWall(tenant.id, settings?.chamuWallId ?? null);
+  const [chamuPeople, chamuOnline, chamuReports] = await Promise.all([
+    db.chamuProfile.count({ where: { tenantId: tenant.id, banned: false } }),
+    db.chamuProfile.count({ where: { tenantId: tenant.id, banned: false, lastSeenAt: { gte: onlineSince() } } }),
+    db.chamuReport.findMany({
+      where: { tenantId: tenant.id, resolvedAt: null },
+      include: { from: { select: { name: true } }, to: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    }),
   ]);
   const pendingCounts = walls.length
     ? await tdb.wallMessage.groupBy({ by: ["wallId"], where: { status: "PENDING" }, _count: { _all: true } })
@@ -50,6 +65,27 @@ export default async function MuroPage() {
         title={<ChamuWordmark />}
         description="Pantalla gigante para eventos (el muro), chat de cada mesa y chamullos entre mesas. Todo con filtro de palabras y +18."
       />
+
+      <div className="mb-8">
+        <ChamuPanel
+          slug={tenant.slug}
+          venue={tenant.name}
+          screen={settings?.chamuScreen ?? true}
+          screenPath={`/${tenant.slug}/pantalla/${chamuWall.screenToken}`}
+          moderatePath={`/admin/muro/${chamuWall.id}`}
+          people={chamuPeople}
+          online={chamuOnline}
+          reports={chamuReports.map((r) => ({
+            id: r.id,
+            toId: r.toId,
+            toName: r.to.name,
+            fromName: r.from.name,
+            reason: r.reason,
+            context: r.context,
+            at: when(r.createdAt),
+          }))}
+        />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
         <div className="space-y-8">

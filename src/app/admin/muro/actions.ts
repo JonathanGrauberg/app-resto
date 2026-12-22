@@ -10,7 +10,7 @@ import { isValidDate, isValidTime, zonedToUtc } from "@/lib/booking";
 import { db } from "@/lib/db";
 import { newCode } from "@/lib/muro/data";
 import { isYoutubeUrl } from "@/lib/muro/youtube";
-import { chatChannel, notifyChannel, wallChannel } from "@/lib/realtime/server";
+import { chamuLobbyChannel, chamuPersonChannel, chatChannel, notifyChannel, wallChannel } from "@/lib/realtime/server";
 import { getRegion } from "@/lib/region-server";
 import { tableLabelOf } from "@/lib/table-session";
 
@@ -21,6 +21,7 @@ const floor = () => requireTenantRole(CAN_MANAGE_TABLES, "MURO");
 function refresh() {
   revalidatePath("/admin/muro", "layout");
   revalidatePath("/staff", "layout");
+  revalidatePath("/chamu/panel");
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -199,4 +200,39 @@ export async function answerBrindisForTable(inviteId: string, accept: boolean): 
   return accept
     ? { ok: "¡Brindis aceptado! Mostrales el QR o que toquen Chat en la carta.", at: Date.now(), code: invite.toRoom.code }
     : { ok: "Listo, no se les vuelve a insistir.", at: Date.now() };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Chamu del local (app aparte, sin mesas)
+// ─────────────────────────────────────────────────────────────
+
+/** Prender o apagar la card "Pantalla gigante" en el Chamu del local. */
+export async function setChamuScreen(on: boolean) {
+  const { tenant } = await admin();
+  await db.tenantSettings.update({ where: { tenantId: tenant.id }, data: { chamuScreen: on } });
+  revalidatePath(`/chamu/${tenant.slug}`, "layout");
+  refresh();
+}
+
+/** Sacar a alguien de Chamu por esta noche (y cerrar sus chats). Resuelve sus reportes. */
+export async function banChamuProfile(profileId: string) {
+  const { tenant } = await floor();
+  const p = await db.chamuProfile.findFirst({ where: { id: profileId, tenantId: tenant.id } });
+  if (!p) return;
+  await db.$transaction([
+    db.chamuProfile.update({ where: { id: p.id }, data: { banned: true, hidden: true } }),
+    db.chamuChat.updateMany({ where: { OR: [{ aId: p.id }, { bId: p.id }] }, data: { closedAt: new Date() } }),
+    db.chamuInvite.deleteMany({ where: { OR: [{ fromId: p.id }, { toId: p.id }], status: "PENDING" } }),
+    db.chamuReport.updateMany({ where: { toId: p.id, resolvedAt: null }, data: { resolvedAt: new Date() } }),
+  ]);
+  await notifyChannel(chamuLobbyChannel(tenant.id));
+  await notifyChannel(chamuPersonChannel(tenant.id, p.id));
+  refresh();
+}
+
+/** Descartar un reporte (no hacía falta sacar a nadie). */
+export async function dismissChamuReport(reportId: string) {
+  const { tenant } = await floor();
+  await db.chamuReport.updateMany({ where: { id: reportId, tenantId: tenant.id }, data: { resolvedAt: new Date() } });
+  refresh();
 }
