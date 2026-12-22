@@ -7,6 +7,7 @@ import { ModuleKey } from "@/generated/prisma/enums";
 import { requirePlatformAdmin } from "@/lib/auth/guards";
 import { hashSecret } from "@/lib/auth/password";
 import { addMonths } from "@/lib/subscription";
+import { newDemoPin } from "@/lib/chamu/demo";
 import { db } from "@/lib/db";
 import { PLANS } from "@/lib/plans";
 import { isCountry, regionSettingsFor } from "@/lib/region";
@@ -120,4 +121,19 @@ export async function toggleTenantActive(tenantId: string, active: boolean) {
   await requirePlatformAdmin();
   await db.tenant.update({ where: { id: tenantId }, data: { active } });
   revalidatePath("/platform", "layout");
+}
+
+/**
+ * Demo de Chamu: genera un código nuevo de 6 números para entrar al panel de este local desde /chamu/demo
+ * (o lo quita). Hay una sola demo a la vez: al darle código a un local se le saca al que lo tenía.
+ */
+export async function setChamuDemo(tenantId: string, on: boolean) {
+  await requirePlatformAdmin();
+  await db.$transaction(async (tx) => {
+    await tx.tenantSettings.updateMany({ where: { chamuDemoPin: { not: null } }, data: { chamuDemoPin: null } });
+    if (on) await tx.tenantSettings.upsert({ where: { tenantId }, update: { chamuDemoPin: newDemoPin() }, create: { tenantId, chamuDemoPin: newDemoPin() } });
+  });
+  // Al cambiar o quitar el código, se cierran las demos que estaban abiertas.
+  await db.authSession.deleteMany({ where: { tenantId, demo: true } });
+  revalidatePath(`/platform/locales/${tenantId}`);
 }

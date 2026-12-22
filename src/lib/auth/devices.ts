@@ -142,7 +142,7 @@ const STAFF_LOCK_MINUTES = 15;
 export const STAFF_USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
 export const normalizeUsername = (v: string) => v.trim().toLowerCase();
 
-async function clientIpHash() {
+export async function clientIpHash() {
   const h = await headers();
   return hash(h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown");
 }

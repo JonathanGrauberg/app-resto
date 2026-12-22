@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Tu cuenta" };
 /** Tu cuenta: datos y cambio de contraseña (para quien entra con email). */
 export default async function CuentaPage() {
   const session = await requireUser();
+  if (session.demo) redirect("/chamu/panel");
   const { user, membership } = session;
   const back = membership ? staffHome(membership.role) : user.isPlatformAdmin ? "/platform" : "/login";
 

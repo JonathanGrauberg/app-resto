@@ -3,7 +3,7 @@ export const RESERVED_SLUGS = new Set([
   "admin", "staff", "platform", "login", "logout", "api", "app", "_next",
   "registro", "precios", "ayuda", "legal", "privacidad", "cookies", "static", "chamullame", "chamu", "cuenta",
   // Rutas de /chamu/…: el login y el panel de Chamu.
-  "entrar", "panel",
+  "entrar", "panel", "demo",
 ]);
 
 export function isValidSlug(slug: string) {

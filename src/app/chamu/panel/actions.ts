@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fail, success, type ActionState } from "@/lib/actions";
 import { requireTenantRole } from "@/lib/auth/guards";
 import { ADMIN_ROLES } from "@/lib/auth/permissions";
-import { destroySession } from "@/lib/auth/session";
+import { destroySession, getSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { confirmImage, deleteImageByUrl } from "@/lib/storage";
 import { randomInt } from "node:crypto";
@@ -16,8 +16,9 @@ import { chamuLobbyChannel, chamuPersonChannel, notifyChannel, wallChannel } fro
 
 /** Salir del panel de Chamu: vuelve al login de Chamu. */
 export async function logoutChamu() {
+  const session = await getSession();
   await destroySession();
-  redirect("/chamu/entrar");
+  redirect(session?.demo ? "/chamu" : "/chamu/entrar");
 }
 
 const schema = z.object({
@@ -28,7 +29,8 @@ const schema = z.object({
 
 /** Lo único que hace falta configurar: cómo se llama el local y la foto de fondo de la bienvenida. */
 export async function saveChamuVenue(_: ActionState, formData: FormData): Promise<ActionState> {
-  const { tenant } = await requireTenantRole(ADMIN_ROLES, "MURO");
+  const { tenant, demo } = await requireTenantRole(ADMIN_ROLES, "MURO");
+  if (demo) return fail("En la demo no se puede cambiar esto.");
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail(parsed.error);
   const { name, coverKey } = parsed.data;

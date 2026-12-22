@@ -88,7 +88,8 @@ export async function blockWallAuthor(messageId: string) {
 
 /** Palabras propias del local (se suman a la lista general del país). */
 export async function saveBlockedWords(_: ActionState, formData: FormData): Promise<ActionState> {
-  const { tenant } = await admin();
+  const { tenant, demo } = await admin();
+  if (demo) return fail("En la demo no se puede cambiar esto.");
   const words = [
     ...new Set(
       String(formData.get("words") ?? "")

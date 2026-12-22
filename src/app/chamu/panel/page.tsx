@@ -8,7 +8,7 @@ import { RetosCard } from "./retos";
 
 /** "Chamu esta noche": cuánta gente hay, el QR, la pantalla, los reportes y lo poco que se configura. */
 export default async function ChamuPanelPage() {
-  const { tenant } = await requireTenantRole(ADMIN_ROLES, "MURO");
+  const { tenant, demo } = await requireTenantRole(ADMIN_ROLES, "MURO");
   await cleanupNight(tenant.id);
   const settings = await db.tenantSettings.findUnique({
     where: { tenantId: tenant.id },
@@ -90,6 +90,7 @@ export default async function ChamuPanelPage() {
           />
         </div>
         <SettingsCard
+          demo={demo}
           name={tenant.name}
           slug={tenant.slug}
           cover={settings?.coverImageUrl ?? null}

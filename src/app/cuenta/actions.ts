@@ -18,6 +18,7 @@ const schema = z
 /** Cambiar la contraseña estando adentro (pide la actual). */
 export async function changePasswordAction(_: ActionState, formData: FormData): Promise<ActionState> {
   const session = await requireUser();
+  if (session.demo) return { error: "En la demo no se puede cambiar esto." };
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail(parsed.error);
   const ok = await changePassword(session.user.id, session.id, parsed.data.current, parsed.data.password);

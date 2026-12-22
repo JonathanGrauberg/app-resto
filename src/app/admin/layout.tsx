@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AppShell, type NavItem } from "@/components/app-shell";
 import { ChamuMark } from "@/components/chamu-mark";
@@ -12,7 +13,8 @@ import { tenantPlan } from "@/lib/pro";
 import { staffChannel } from "@/lib/realtime/server";
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
-  const { tenant, user, membership } = await requireTenantRole(ADMIN_ROLES);
+  const { tenant, user, membership, demo } = await requireTenantRole(ADMIN_ROLES);
+  if (demo) redirect("/chamu/panel");
   const [modules, region, plan] = await Promise.all([getEnabledModules(tenant.id), getRegion(tenant.id), tenantPlan(tenant.id)]);
 
   const nav: NavItem[] = [

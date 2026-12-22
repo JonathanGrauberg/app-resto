@@ -88,6 +88,8 @@ enum MenuTheme {
 model TenantSettings {
   tenantId        String    @id
   tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// Código para entrar a la demo de Chamu de este local desde /chamu/demo (lo da Yatay a quien pide la demo).
+  chamuDemoPin    String?   @unique
   tagline         String?
   description     String?
   coverImageUrl   String?
@@ -234,6 +236,8 @@ model AuthSession {
   membershipId String?
   /// Equipo vinculado desde el que se entró con PIN (al quitarlo se cierran sus sesiones).
   deviceId     String?
+  /// Entrada a la demo de Chamu con el código: se ve todo, pero no se cambian la cuenta ni los ajustes.
+  demo         Boolean  @default(false)
   expiresAt    DateTime
   createdAt    DateTime @default(now())
 

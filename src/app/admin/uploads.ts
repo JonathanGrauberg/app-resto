@@ -13,7 +13,8 @@ const schema = z.object({
 
 /** Pide una URL firmada para subir una imagen del local. */
 export async function requestImageUpload(input: { kind: string; size: number; type: string }) {
-  const { tenant } = await requireTenantRole(ADMIN_ROLES);
+  const { tenant, demo } = await requireTenantRole(ADMIN_ROLES);
+  if (demo) return { error: "En la demo no se puede cambiar esto." } as const;
   if (!storageConfigured()) return { error: "El almacenamiento de imágenes no está configurado" } as const;
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Imagen no válida" } as const;

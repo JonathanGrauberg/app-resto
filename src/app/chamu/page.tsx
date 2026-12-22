@@ -94,8 +94,8 @@ export default function ChamuPage() {
                     Tengo un local
                   </Link>
                 )}
-                <Link href="/" className={cn(btn, "bg-pop-cream")}>
-                  Conocé Yatay
+                <Link href="/chamu/demo" className={cn(btn, "bg-pop-cream")}>
+                  Ver la demo
                 </Link>
               </div>
             </div>

@@ -14,7 +14,7 @@ import { tenantDetail } from "@/lib/platform";
 import { COUNTRIES, formatMoney, isRoundCurrency } from "@/lib/region";
 import { todayISO } from "@/lib/subscription";
 import { BillingCard } from "./billing-card";
-import { applyPlan, setModuleExpiry, toggleModule, toggleTenantActive } from "../../actions";
+import { applyPlan, setChamuDemo, setModuleExpiry, toggleModule, toggleTenantActive } from "../../actions";
 
 export const metadata: Metadata = { title: "Local" };
 
@@ -85,6 +85,30 @@ export default async function TenantPage({ params, searchParams }: PageProps<"/p
           hint={`${u.bookings} reservas y ${u.purchases} compras en 30 días`}
         />
       </div>
+
+      {enabled.get("MURO")?.enabled && (
+        <Card className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:p-5">
+          <div className="mr-auto min-w-0">
+            <h2 className="font-semibold">Demo de Chamu</h2>
+            <p className="text-sm text-muted">
+              {t.settings?.chamuDemoPin
+                ? "Con este código cualquiera entra al panel de Chamu de este local desde /chamu/demo (por 3 horas, sin poder cambiar la cuenta ni los ajustes)."
+                : "Dale un código a este local para usarlo como demo: quien lo tenga entra a su panel de Chamu desde /chamu/demo. Hay una sola demo a la vez."}
+            </p>
+          </div>
+          {t.settings?.chamuDemoPin && <p className="font-mono text-3xl font-bold tracking-[0.3em]">{t.settings.chamuDemoPin}</p>}
+          <div className="flex gap-2">
+            <form action={setChamuDemo.bind(null, t.id, true)}>
+              <button className="h-10 rounded-xl bg-brand px-3 text-sm font-medium text-white">{t.settings?.chamuDemoPin ? "Cambiar código" : "Usar como demo"}</button>
+            </form>
+            {t.settings?.chamuDemoPin && (
+              <form action={setChamuDemo.bind(null, t.id, false)}>
+                <button className="h-10 rounded-xl border border-line px-3 text-sm font-medium hover:bg-bg">Quitar</button>
+              </form>
+            )}
+          </div>
+        </Card>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
         {/* Módulos y plan */}

@@ -8,7 +8,7 @@ export const SESSION_COOKIE = "ar_session";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Email/contraseña: 30 días. PIN (dispositivos compartidos): 14 horas, un turno largo. */
-const TTL = { password: 30 * DAY, pin: 14 * 60 * 60 * 1000 } as const;
+const TTL = { password: 30 * DAY, pin: 14 * 60 * 60 * 1000, demo: 3 * 60 * 60 * 1000 } as const;
 
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -32,6 +32,7 @@ export async function createSession(opts: {
       tenantId: opts.tenantId ?? null,
       membershipId: opts.membershipId ?? null,
       deviceId: opts.deviceId ?? null,
+      demo: opts.kind === "demo",
       expiresAt,
     },
   });
@@ -76,6 +77,8 @@ export const getSession = cache(async () => {
 
   return {
     id: session.id,
+    /** Entró a la demo de Chamu con el código: solo mirar y probar. */
+    demo: session.demo,
     user: session.user,
     membership,
     tenant: membership?.tenant ?? null,

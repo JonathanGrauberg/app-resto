@@ -282,7 +282,7 @@ function MessageRow({ m }: { m: ScreenMessage }) {
 }
 
 /** Lo poco que se configura: nombre, foto de la bienvenida y palabras prohibidas. */
-export function SettingsCard({ name, slug, cover, words }: { name: string; slug: string; cover: string | null; words: string[] }) {
+export function SettingsCard({ name, slug, cover, words, demo }: { name: string; slug: string; cover: string | null; words: string[]; demo?: boolean }) {
   const [venueState, venueAction, venuePending] = useFormAction(saveChamuVenue, undefined);
   const [wordsState, wordsAction, wordsPending] = useFormAction(saveBlockedWords, undefined);
   const field = "w-full rounded-xl border-[3px] border-black bg-white px-3 py-2.5 font-semibold text-black outline-none focus:shadow-[3px_3px_0_#ff6fb1]";
@@ -290,6 +290,7 @@ export function SettingsCard({ name, slug, cover, words }: { name: string; slug:
   return (
     <section className={cn(box, "bg-pop-cream p-5 text-black")}>
       <Title help="Esto es todo lo que hay para configurar. Lo demás ya viene listo.">TU LOCAL EN CHAMU</Title>
+      {demo && <p className="mb-4 rounded-lg bg-black px-3 py-2 text-sm font-bold text-chamu">En la demo esto se ve, pero no se guarda.</p>}
 
       <form onSubmit={venueAction} className="space-y-4">
         <label className="block">
@@ -301,11 +302,17 @@ export function SettingsCard({ name, slug, cover, words }: { name: string; slug:
             Foto de fondo de la bienvenida
             <Help>Una foto del local (la barra, la pista, la fachada). En la bienvenida se ve muy oscura, detrás del cubo de Chamu.</Help>
           </p>
-          <ImageUpload name="coverKey" kind="cover" initialUrl={cover} seed={slug + "cover"} label="Foto de fondo" className="aspect-[16/9] w-full rounded-xl border-[3px] border-black" />
+          {demo ? (
+            <div className="grid aspect-[16/9] w-full place-items-center rounded-xl border-[3px] border-dashed border-black/30 text-sm font-bold text-black/50">
+              Foto del local
+            </div>
+          ) : (
+            <ImageUpload name="coverKey" kind="cover" initialUrl={cover} seed={slug + "cover"} label="Foto de fondo" className="aspect-[16/9] w-full rounded-xl border-[3px] border-black" />
+          )}
         </div>
         {venueState?.error && <p className="rounded-lg bg-pop-pink px-3 py-2 text-sm font-bold">{venueState.error}</p>}
         {venueState?.ok && <p className="rounded-lg bg-chamu px-3 py-2 text-sm font-bold">✓ {venueState.ok}</p>}
-        <button disabled={venuePending} className={cn(btn, "w-full bg-chamu")}>
+        <button disabled={venuePending || demo} className={cn(btn, "w-full bg-chamu")}>
           {venuePending ? "Guardando…" : "Guardar"}
         </button>
       </form>
@@ -321,7 +328,7 @@ export function SettingsCard({ name, slug, cover, words }: { name: string; slug:
         <textarea name="words" rows={3} defaultValue={words.join(", ")} placeholder="Separalas con coma" className={field} />
         {wordsState?.error && <p className="rounded-lg bg-pop-pink px-3 py-2 text-sm font-bold">{wordsState.error}</p>}
         {wordsState?.ok && <p className="rounded-lg bg-chamu px-3 py-2 text-sm font-bold">✓ {wordsState.ok}</p>}
-        <button disabled={wordsPending} className={cn(btn, "w-full bg-white")}>
+        <button disabled={wordsPending || demo} className={cn(btn, "w-full bg-white")}>
           {wordsPending ? "Guardando…" : "Guardar palabras"}
         </button>
       </form>
