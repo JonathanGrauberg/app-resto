@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
   description: BRAND.description,
   applicationName: BRAND.name,
+  metadataBase: process.env.APP_URL ? new URL(process.env.APP_URL) : undefined,
   appleWebApp: { title: BRAND.name, capable: true, statusBarStyle: "default" },
 };
 

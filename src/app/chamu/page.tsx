@@ -4,14 +4,18 @@ import Link from "next/link";
 import { HeartHandshake, MessageCircle, Monitor, PartyPopper, QrCode, ShieldCheck, Sparkles } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { ChamuMark } from "@/components/chamu-mark";
-import { BRAND, CHAMU } from "@/lib/brand";
+import { BRAND, CHAMU, salesWhatsApp } from "@/lib/brand";
 import { cn } from "@/lib/format";
 import { ChamuSplash } from "./chamu-splash";
 import { chamuFont, chamuPixel } from "./fonts";
 
 export const metadata: Metadata = {
   title: { absolute: `${CHAMU.name} · ${CHAMU.tagline}` },
-  description: "Pantalla gigante, chat de mesa y chamullos entre mesas para bares, boliches, casamientos y eventos. Una app de Yatay.",
+  description: "Conocé gente, chateá, mandá brindis y sumate a los retos de la noche. Para bares, boliches y eventos.",
+  openGraph: {
+    title: `${CHAMU.name} · ${CHAMU.tagline}`,
+    description: "Conocé gente, chateá, mandá brindis y sumate a los retos de la noche. Para bares, boliches y eventos.",
+  },
 };
 
 const font = chamuFont;
@@ -45,6 +49,7 @@ const WALL = [
 
 /** Página propia de Chamu (la app social de Yatay): presentación animada y landing pop. */
 export default function ChamuPage() {
+  const demo = salesWhatsApp(`Hola! Vi ${CHAMU.name} y quiero ver una demo para mi local.`);
   return (
     <div className={cn(font.className, "flex flex-1 flex-col bg-pop-cream text-black")}>
       <ChamuSplash pixelFont={pixel.className} />
@@ -55,7 +60,7 @@ export default function ChamuPage() {
             <ChamuMark className="h-9" outline={false} /> CHAMU
           </span>
           <Link href="/chamu/entrar" className={cn(btn, "bg-chamu px-4 py-2 text-sm shadow-[4px_4px_0_#000]")}>
-            Soy un local
+            Tengo un local
           </Link>
         </div>
       </header>
@@ -76,13 +81,19 @@ export default function ChamuPage() {
                 no solo en cada una.
               </h1>
               <p className="mt-6 max-w-xl text-lg font-medium text-black/80">
-                Chat de mesa, chamullos entre mesas y pantalla gigante para bares, boliches y eventos. Se escanea un QR y listo: sin apps que bajar, +18 y
-                moderado.
+                La gente escanea un QR y se suma: conoce a otros, chatea, manda brindis, juega retos con premio y sale en la pantalla gigante. Para
+                bares, boliches y eventos. Sin apps que bajar, +18 y moderado.
               </p>
               <div className="mt-8 flex flex-wrap gap-4">
-                <Link href="/login" className={cn(btn, "bg-chamu")}>
-                  Ya tengo Yatay: activarlo
-                </Link>
+                {demo ? (
+                  <a href={demo} target="_blank" rel="noopener noreferrer" className={cn(btn, "bg-chamu")}>
+                    Pedir una demo
+                  </a>
+                ) : (
+                  <Link href="/chamu/entrar" className={cn(btn, "bg-chamu")}>
+                    Tengo un local
+                  </Link>
+                )}
                 <Link href="/" className={cn(btn, "bg-pop-cream")}>
                   Conocé Yatay
                 </Link>
@@ -179,12 +190,18 @@ export default function ChamuPage() {
               <h2 className="text-3xl font-black sm:text-4xl">¿Lo sumamos a tu bar?</h2>
               <p className="mt-2 text-lg font-medium">Se suma a Yatay o se contrata solo. Para una noche, un evento o todo el año.</p>
               <p className={cn(pixel.className, "mt-4 flex items-center gap-2 text-[10px] leading-relaxed")}>
-                <Sparkles className="size-4 shrink-0" aria-hidden /> PRÓXIMAMENTE: RETOS CON PREMIO, VOTACIONES Y ÁLBUM DEL EVENTO
+                <Sparkles className="size-4 shrink-0" aria-hidden /> PRÓXIMAMENTE: VOTACIONES Y ÁLBUM DEL EVENTO
               </p>
             </div>
-            <Link href="/login" className={cn(btn, "bg-black text-chamu shadow-[6px_6px_0_#fff8de]")}>
-              Empezar
-            </Link>
+            {demo ? (
+              <a href={demo} target="_blank" rel="noopener noreferrer" className={cn(btn, "bg-black text-chamu shadow-[6px_6px_0_#fff8de]")}>
+                Pedir una demo
+              </a>
+            ) : (
+              <Link href="/chamu/entrar" className={cn(btn, "bg-black text-chamu shadow-[6px_6px_0_#fff8de]")}>
+                Tengo un local
+              </Link>
+            )}
           </div>
         </section>
       </main>
