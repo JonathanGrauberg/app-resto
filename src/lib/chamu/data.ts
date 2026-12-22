@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { muroTenant } from "@/lib/muro/data";
 import { readGuest } from "@/lib/muro/guest";
 import { getEnabledModules } from "@/lib/modules";
+import { localParts } from "@/lib/booking";
+import { chamuLobbyChannel, notifyChannel, wallChannel } from "@/lib/realtime/server";
 
 /**
  * Chamu como app aparte (estilo boliche): un solo QR para todo el local, sin mesas.
@@ -21,9 +23,70 @@ export async function chamuTenant(slug: string) {
   if (!ctx) return null;
   const settings = await db.tenantSettings.findUnique({
     where: { tenantId: ctx.tenant.id },
-    select: { chamuScreen: true, chamuWallId: true, coverImageUrl: true },
+    select: { chamuScreen: true, coverImageUrl: true, ...STATUS_SELECT },
   });
-  return { ...ctx, screen: settings?.chamuScreen ?? true, wallId: settings?.chamuWallId ?? null, cover: settings?.coverImageUrl ?? null };
+  const status = await chamuStatus(ctx.tenant.id, ctx.region.timezone, settings);
+  return { ...ctx, screen: settings?.chamuScreen ?? true, wallId: settings?.chamuWallId ?? null, cover: settings?.coverImageUrl ?? null, status };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Abierto, en pausa o cerrado (a mano o por horario)
+// ─────────────────────────────────────────────────────────────
+
+export type ChamuState = "OPEN" | "PAUSED" | "CLOSED";
+export const STATUS_SELECT = { chamuState: true, chamuStateAt: true, chamuOpenTime: true, chamuCloseTime: true, chamuWallId: true } as const;
+type StatusSettings = { chamuState: string; chamuStateAt: Date; chamuOpenTime: string | null; chamuCloseTime: string | null; chamuWallId: string | null } | null;
+
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+export const validTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+/** Último instante (antes de ahora) en que el reloj del local marcó `hhmm`. */
+function lastAt(hhmm: string, tz: string, now: Date) {
+  const nowMin = toMin(localParts(now, tz).time);
+  const diff = (nowMin - toMin(hhmm) + 1440) % 1440;
+  return new Date(now.getTime() - diff * 60_000 - now.getSeconds() * 1000);
+}
+
+/** Borra todo lo de la noche: perfiles (y con ellos chats, likes, reportes y fotos de retos) y los mensajes de la pantalla. */
+export async function wipeNight(tenantId: string, wallId: string | null) {
+  await db.chamuProfile.deleteMany({ where: { tenantId } });
+  if (wallId) await db.wallMessage.deleteMany({ where: { wallId } });
+}
+
+/** Avisa a los celulares y a la tele que cambió el estado (se recargan solos). */
+export async function notifyStatus(tenantId: string, wallId: string | null) {
+  await notifyChannel(chamuLobbyChannel(tenantId));
+  if (wallId) await notifyChannel(wallChannel(tenantId, wallId));
+}
+
+/**
+ * Estado real de Chamu ahora. Con horario: fuera de horario está cerrado (y la primera vez que se pasa la hora de cierre
+ * se borra la noche); al llegar la hora de apertura se abre solo, aunque lo hayan cerrado a mano la noche anterior.
+ */
+export async function chamuStatus(tenantId: string, tz: string, s: StatusSettings) {
+  const now = new Date();
+  let state = (s?.chamuState ?? "OPEN") as ChamuState;
+  const open = s?.chamuOpenTime ?? null;
+  const close = s?.chamuCloseTime ?? null;
+  if (!s || !open || !close) return { state, scheduled: false, open, close } as const;
+
+  const m = toMin(localParts(now, tz).time);
+  const o = toMin(open);
+  const c = toMin(close);
+  const inside = o < c ? m >= o && m < c : m >= o || m < c;
+  if (!inside) {
+    if (s.chamuStateAt < lastAt(close, tz, now)) {
+      await wipeNight(tenantId, s.chamuWallId);
+      await db.tenantSettings.update({ where: { tenantId }, data: { chamuState: "OPEN", chamuStateAt: now } });
+      await notifyStatus(tenantId, s.chamuWallId);
+    }
+    return { state: "CLOSED" as ChamuState, scheduled: true, open, close } as const;
+  }
+  if (state !== "OPEN" && s.chamuStateAt < lastAt(open, tz, now)) {
+    await db.tenantSettings.update({ where: { tenantId }, data: { chamuState: "OPEN", chamuStateAt: now } });
+    state = "OPEN";
+  }
+  return { state, scheduled: false, open, close } as const;
 }
 
 /** Borra los perfiles vencidos del local (y en cascada sus likes, invitaciones, chats y reportes). */

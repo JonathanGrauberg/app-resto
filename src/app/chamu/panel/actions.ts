@@ -10,6 +10,7 @@ import { destroySession, getSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { confirmImage, deleteImageByUrl } from "@/lib/storage";
 import { randomInt } from "node:crypto";
+import { notifyStatus, validTime, wipeNight } from "@/lib/chamu/data";
 import { findBlocked } from "@/lib/muro/filter";
 import { getRegion } from "@/lib/region-server";
 import { chamuLobbyChannel, chamuPersonChannel, notifyChannel, wallChannel } from "@/lib/realtime/server";
@@ -161,4 +162,45 @@ export async function redeemVoucher(entryId: string) {
   await db.chamuEntry.update({ where: { id: e.id }, data: { redeemedAt: new Date() } });
   await notifyChannel(chamuPersonChannel(tenant.id, e.profileId));
   refreshRetos(tenant.slug);
+}
+
+// ─────────────────────────────────────────────────────────────
+// Abrir, pausar, cerrar y horario
+// ─────────────────────────────────────────────────────────────
+
+/** Pausar (nadie puede escribir, se guarda todo), reanudar/abrir, o cerrar la noche (se borra todo y nadie puede entrar). */
+export async function setChamuState(state: "OPEN" | "PAUSED" | "CLOSED") {
+  const { tenant } = await requireTenantRole(ADMIN_ROLES, "MURO");
+  if (!["OPEN", "PAUSED", "CLOSED"].includes(state)) return;
+  const s = await db.tenantSettings.findUnique({ where: { tenantId: tenant.id }, select: { chamuWallId: true } });
+  if (state === "CLOSED") await wipeNight(tenant.id, s?.chamuWallId ?? null);
+  await db.tenantSettings.upsert({
+    where: { tenantId: tenant.id },
+    update: { chamuState: state, chamuStateAt: new Date() },
+    create: { tenantId: tenant.id, chamuState: state },
+  });
+  await notifyStatus(tenant.id, s?.chamuWallId ?? null);
+  revalidatePath("/chamu/panel");
+  revalidatePath(`/chamu/${tenant.slug}`, "layout");
+}
+
+/** Horario automático: abre y cierra solo todos los días. Vacío = sin horario (se maneja a mano). */
+export async function saveChamuSchedule(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { tenant, demo } = await requireTenantRole(ADMIN_ROLES, "MURO");
+  if (demo) return fail("En la demo no se puede cambiar esto.");
+  const on = formData.get("on") === "1";
+  const open = String(formData.get("open") ?? "");
+  const close = String(formData.get("close") ?? "");
+  if (on && (!validTime(open) || !validTime(close))) return fail("Elegí la hora de apertura y la de cierre");
+  if (on && open === close) return fail("La apertura y el cierre no pueden ser a la misma hora");
+  const s = await db.tenantSettings.upsert({
+    where: { tenantId: tenant.id },
+    update: { chamuOpenTime: on ? open : null, chamuCloseTime: on ? close : null, chamuStateAt: new Date() },
+    create: { tenantId: tenant.id, chamuOpenTime: on ? open : null, chamuCloseTime: on ? close : null },
+    select: { chamuWallId: true },
+  });
+  await notifyStatus(tenant.id, s.chamuWallId);
+  revalidatePath("/chamu/panel");
+  revalidatePath(`/chamu/${tenant.slug}`, "layout");
+  return success(on ? `Listo: abre a las ${open} y cierra a las ${close}, todos los días` : "Horario quitado: lo abrís y cerrás vos");
 }

@@ -17,10 +17,18 @@ const validPhoto = (p: string | null | undefined) => !p || (p.startsWith("data:i
 async function me(slug: string) {
   const ctx = await chamuTenant(slug);
   if (!ctx) return { error: "Este local no tiene Chamu activo" } as const;
+  const closed = closedError(ctx.status.state);
+  if (closed) return { error: closed } as const;
   const p = await currentProfile(ctx.tenant.id);
   if (!p) return { error: "Tu sesión de Chamu terminó. Volvé a entrar." } as const;
   if (p.banned) return { error: "El local te sacó de Chamu por esta noche." } as const;
   return { ctx, p } as const;
+}
+
+function closedError(state: string) {
+  if (state === "PAUSED") return "Chamu está en pausa un ratito. Volvé en unos minutos.";
+  if (state === "CLOSED") return "Chamu cerró por hoy. ¡Gracias por venir!";
+  return null;
 }
 
 function cleanName(name: string) {
@@ -34,6 +42,8 @@ export async function joinChamu(
 ): Promise<Result> {
   const ctx = await chamuTenant(slug);
   if (!ctx) return { error: "Este local no tiene Chamu activo" };
+  const closed = closedError(ctx.status.state);
+  if (closed) return { error: closed };
   if (!input.adult) return { error: "Tenés que ser mayor de 18 años para entrar" };
   if (!input.rules) return { error: "Tenés que aceptar las reglas para entrar" };
   const name = cleanName(input.name);

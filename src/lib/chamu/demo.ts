@@ -22,6 +22,8 @@ export const newDemoPin = () => String(randomInt(0, 1_000_000)).padStart(6, "0")
 /** Deja la demo con movimiento: gente conectada, likes, dos chats, un brindis esperando, un reporte y un reto. */
 export async function refreshChamuDemo(tenantId: string) {
   const now = Date.now();
+  // Si alguien la pausó o la cerró probando, la demo vuelve abierta.
+  await db.tenantSettings.update({ where: { tenantId }, data: { chamuState: "OPEN", chamuOpenTime: null, chamuCloseTime: null } });
   const alive = await db.chamuProfile.count({
     where: { tenantId, guestKey: { startsWith: "demo-" }, banned: false, expiresAt: { gt: new Date(now + 2 * 3_600_000) } },
   });

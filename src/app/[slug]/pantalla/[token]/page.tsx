@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { baseUrl } from "@/lib/base-url";
 import { db } from "@/lib/db";
+import { STATUS_SELECT, chamuStatus } from "@/lib/chamu/data";
 import { muroTenant } from "@/lib/muro/data";
 import { wallChannel } from "@/lib/realtime/server";
+import { ChamuScreen } from "./chamu-screen";
 import { ScreenView } from "./screen-view";
 
 export const metadata: Metadata = { title: "Pantalla", robots: { index: false } };
@@ -22,7 +24,8 @@ export default async function ScreenPage({ params, searchParams }: PageProps<"/[
   if (!wall) notFound();
   const messages = await db.wallMessage.findMany({ where: { wallId: wall.id, status: "VISIBLE" }, orderBy: { createdAt: "desc" }, take: 8 });
   // La pantalla de Chamu (app aparte) invita a entrar a Chamu, no a un muro de evento.
-  const isChamu = (await db.tenantSettings.findUnique({ where: { tenantId: ctx.tenant.id }, select: { chamuWallId: true } }))?.chamuWallId === wall.id;
+  const settings = await db.tenantSettings.findUnique({ where: { tenantId: ctx.tenant.id }, select: { coverImageUrl: true, ...STATUS_SELECT } });
+  const isChamu = settings?.chamuWallId === wall.id;
   const joinUrl = isChamu ? `${await baseUrl()}/chamu/${slug}` : `${await baseUrl()}/${slug}/muro/${wall.code}`;
   // Foto de un reto que el local eligió pasar por la pantalla.
   const spotlight = isChamu
@@ -32,6 +35,28 @@ export default async function ScreenPage({ params, searchParams }: PageProps<"/[
       })
     : null;
   const qr = await QRCode.toString(joinUrl, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } });
+
+  if (isChamu) {
+    const status = await chamuStatus(ctx.tenant.id, ctx.region.timezone, settings);
+    return (
+      <ChamuScreen
+        state={status.state}
+        opensAt={status.open}
+        code={token}
+        channel={wallChannel(ctx.tenant.id, wall.id)}
+        venue={ctx.tenant.name}
+        cover={settings?.coverImageUrl ?? null}
+        qr={qr}
+        joinHost={joinUrl.replace(/^https?:\/\//, "")}
+        messages={messages.map((m) => ({ id: m.id, author: m.authorName, text: m.text, at: m.createdAt.toISOString() }))}
+        spotlight={
+          spotlight
+            ? { id: spotlight.id, photo: spotlight.photoData, name: spotlight.profile.name, title: spotlight.challenge.title, winner: spotlight.winner }
+            : null
+        }
+      />
+    );
+  }
 
   return (
     <ScreenView

@@ -1,10 +1,11 @@
 import { requireTenantRole } from "@/lib/auth/guards";
 import { ADMIN_ROLES } from "@/lib/auth/permissions";
-import { cleanupNight, ensureChamuWall, onlineSince } from "@/lib/chamu/data";
+import { STATUS_SELECT, chamuStatus, cleanupNight, ensureChamuWall, onlineSince } from "@/lib/chamu/data";
 import { db } from "@/lib/db";
 import { getRegion } from "@/lib/region-server";
 import { NightCard, ReportsCard, ScreenCard, SettingsCard, AutoRefresh } from "./panel";
 import { RetosCard } from "./retos";
+import { StateCard } from "./state-card";
 
 /** "Chamu esta noche": cuánta gente hay, el QR, la pantalla, los reportes y lo poco que se configura. */
 export default async function ChamuPanelPage() {
@@ -12,10 +13,11 @@ export default async function ChamuPanelPage() {
   await cleanupNight(tenant.id);
   const settings = await db.tenantSettings.findUnique({
     where: { tenantId: tenant.id },
-    select: { chamuScreen: true, chamuWallId: true, coverImageUrl: true, blockedWords: true },
+    select: { chamuScreen: true, coverImageUrl: true, blockedWords: true, ...STATUS_SELECT },
   });
   const wall = await ensureChamuWall(tenant.id, settings?.chamuWallId ?? null);
   const region = await getRegion(tenant.id);
+  const status = await chamuStatus(tenant.id, region.timezone, settings);
 
   const [people, online, chats, reports, messages, challenges] = await Promise.all([
     db.chamuProfile.count({ where: { tenantId: tenant.id, banned: false } }),
@@ -46,6 +48,7 @@ export default async function ChamuPanelPage() {
   return (
     <div className="space-y-6">
       <AutoRefresh />
+      <StateCard state={status.state} scheduled={status.scheduled} open={status.open} close={status.close} demo={demo} />
       <NightCard slug={tenant.slug} venue={tenant.name} online={online} people={people} chats={chats} reports={reports.length} />
 
       <RetosCard

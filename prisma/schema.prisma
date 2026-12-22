@@ -151,6 +151,13 @@ model TenantSettings {
   chamuScreen        Boolean  @default(true)
   /// Muro permanente que usa la pantalla de Chamu (se crea solo la primera vez).
   chamuWallId        String?
+  /// Chamu abierto, en pausa o cerrado: OPEN · PAUSED · CLOSED.
+  chamuState         String   @default("OPEN")
+  /// Cuándo cambió el estado (o se borró la noche por horario).
+  chamuStateAt       DateTime @default(now())
+  /// Horario automático ("20:00" → "01:00"): fuera de horario está cerrado y al cerrar se borra la noche.
+  chamuOpenTime      String?
+  chamuCloseTime     String?
 }
 
 model TenantModule {
