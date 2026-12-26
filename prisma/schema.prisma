@@ -158,6 +158,12 @@ model TenantSettings {
   /// Horario automático ("20:00" → "01:00"): fuera de horario está cerrado y al cerrar se borra la noche.
   chamuOpenTime      String?
   chamuCloseTime     String?
+  /// Desde cuándo corre la noche actual de Chamu (lo anterior queda en el historial de la pantalla, 7 días).
+  chamuNightAt DateTime @default(now())
+  /// "Solo gente en el local": para entrar a Chamu hay que estar cerca (ubicación) o tener el código de la tele.
+  chamuGeo Boolean @default(false)
+  chamuLat Float?
+  chamuLng Float?
 }
 
 model TenantModule {

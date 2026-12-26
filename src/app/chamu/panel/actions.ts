@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { confirmImage, deleteImageByUrl } from "@/lib/storage";
 import { randomInt } from "node:crypto";
 import { notifyStatus, validTime, wipeNight } from "@/lib/chamu/data";
+import { validCoords } from "@/lib/chamu/entry";
 import { findBlocked } from "@/lib/muro/filter";
 import { getRegion } from "@/lib/region-server";
 import { chamuLobbyChannel, chamuPersonChannel, notifyChannel, wallChannel } from "@/lib/realtime/server";
@@ -204,4 +205,31 @@ export async function saveChamuSchedule(_: ActionState, formData: FormData): Pro
   revalidatePath("/chamu/panel");
   revalidatePath(`/chamu/${tenant.slug}`, "layout");
   return success(on ? `Listo: abre a las ${open} y cierra a las ${close}, todos los días` : "Horario quitado: lo abrís y cerrás vos");
+}
+
+/** Guarda dónde está el local (el dueño lo toca parado en el local). */
+export async function saveChamuLocation(lat: number, lng: number): Promise<{ ok?: string; error?: string }> {
+  const { tenant, demo } = await requireTenantRole(ADMIN_ROLES, "MURO");
+  if (demo) return { error: "En la demo no se puede cambiar esto." };
+  if (!validCoords(lat, lng)) return { error: "No pudimos leer la ubicación. Probá de nuevo." };
+  await db.tenantSettings.upsert({
+    where: { tenantId: tenant.id },
+    update: { chamuLat: lat, chamuLng: lng },
+    create: { tenantId: tenant.id, chamuLat: lat, chamuLng: lng },
+  });
+  revalidatePath("/chamu/panel");
+  return { ok: "Ubicación del local guardada" };
+}
+
+/** "Solo gente en el local": prender o apagar (hace falta la ubicación guardada). */
+export async function setChamuGeo(on: boolean): Promise<{ ok?: string; error?: string }> {
+  const { tenant, demo } = await requireTenantRole(ADMIN_ROLES, "MURO");
+  if (demo) return { error: "En la demo no se puede cambiar esto." };
+  const s = await db.tenantSettings.findUnique({ where: { tenantId: tenant.id }, select: { chamuLat: true, chamuWallId: true } });
+  if (on && s?.chamuLat == null) return { error: "Primero guardá la ubicación del local." };
+  await db.tenantSettings.update({ where: { tenantId: tenant.id }, data: { chamuGeo: on } });
+  if (s?.chamuWallId) await notifyChannel(wallChannel(tenant.id, s.chamuWallId));
+  revalidatePath("/chamu/panel");
+  revalidatePath(`/chamu/${tenant.slug}`, "layout");
+  return { ok: on ? "Listo: solo entra gente que está en el local" : "Listo: entra cualquiera con el QR" };
 }

@@ -1,6 +1,7 @@
 import { requireTenantRole } from "@/lib/auth/guards";
 import { ADMIN_ROLES } from "@/lib/auth/permissions";
-import { STATUS_SELECT, chamuStatus, cleanupNight, ensureChamuWall, onlineSince } from "@/lib/chamu/data";
+import { STATUS_SELECT, chamuStatus, cleanupNight, ensureChamuWall, nightStart, onlineSince } from "@/lib/chamu/data";
+import { entryCode } from "@/lib/chamu/entry";
 import { db } from "@/lib/db";
 import { getRegion } from "@/lib/region-server";
 import { NightCard, ReportsCard, ScreenCard, SettingsCard, AutoRefresh } from "./panel";
@@ -13,7 +14,7 @@ export default async function ChamuPanelPage() {
   await cleanupNight(tenant.id);
   const settings = await db.tenantSettings.findUnique({
     where: { tenantId: tenant.id },
-    select: { chamuScreen: true, coverImageUrl: true, blockedWords: true, ...STATUS_SELECT },
+    select: { chamuScreen: true, coverImageUrl: true, blockedWords: true, chamuGeo: true, chamuLat: true, chamuLng: true, ...STATUS_SELECT },
   });
   const wall = await ensureChamuWall(tenant.id, settings?.chamuWallId ?? null);
   const region = await getRegion(tenant.id);
@@ -29,7 +30,7 @@ export default async function ChamuPanelPage() {
       orderBy: { createdAt: "desc" },
       take: 30,
     }),
-    db.wallMessage.findMany({ where: { wallId: wall.id }, orderBy: { createdAt: "desc" }, take: 40 }),
+    db.wallMessage.findMany({ where: { wallId: wall.id, createdAt: { gte: nightStart(settings?.chamuNightAt) } }, orderBy: { createdAt: "desc" }, take: 40 }),
     db.chamuChallenge.findMany({
       where: { tenantId: tenant.id },
       orderBy: [{ active: "desc" }, { createdAt: "asc" }],
@@ -100,6 +101,7 @@ export default async function ChamuPanelPage() {
           slug={tenant.slug}
           cover={settings?.coverImageUrl ?? null}
           words={settings?.blockedWords ?? []}
+          geo={{ on: settings?.chamuGeo ?? false, saved: settings?.chamuLat != null, code: entryCode(tenant.id) }}
         />
       </div>
     </div>

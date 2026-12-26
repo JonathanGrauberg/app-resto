@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Maximize } from "lucide-react";
 import { chamuFont, chamuPixel } from "@/app/chamu/fonts";
@@ -49,6 +50,7 @@ export function ChamuScreen({
   cover,
   qr,
   joinHost,
+  entryCode,
   messages,
   spotlight,
 }: {
@@ -60,10 +62,19 @@ export function ChamuScreen({
   cover: string | null;
   qr: string;
   joinHost: string;
+  /** "Solo gente en el local": código para entrar (cambia cada 10 minutos). */
+  entryCode?: string | null;
   messages: Msg[];
   spotlight: Spotlight | null;
 }) {
   useLive({ scope: "muro", code, channel, fallbackMs: 4_000 });
+  const router = useRouter();
+  // El código de entrada cambia cada 10 minutos: la tele se pone al día sola.
+  useEffect(() => {
+    if (!entryCode) return;
+    const id = setInterval(() => router.refresh(), 60_000);
+    return () => clearInterval(id);
+  }, [entryCode, router]);
   const now = useNow(20_000);
   const [bg, setBg] = useState<Bg>("puntitos");
   const [camError, setCamError] = useState(false);
@@ -201,6 +212,12 @@ export function ChamuScreen({
         </div>
         <p className={cn(chamuPixel.className, "mt-[0.6vw] text-center text-[0.85vw] leading-relaxed text-chamu")}>SUMATE AL CHAMU</p>
         <p className="text-center text-[0.9vw] text-white/60">{joinHost}</p>
+        {entryCode && (
+          <div className="mt-[0.4vw] rounded-[0.8vw] border-[0.25vw] border-black bg-chamu px-[1vw] py-[0.5vw] text-center text-black shadow-[0.35vw_0.35vw_0_#fff]">
+            <p className={cn(chamuPixel.className, "text-[0.6vw] leading-relaxed")}>CÓDIGO</p>
+            <p className={cn(chamuPixel.className, "text-[1.8vw] leading-none tracking-[0.2em]")}>{entryCode}</p>
+          </div>
+        )}
       </aside>
 
       {state !== "OPEN" && (

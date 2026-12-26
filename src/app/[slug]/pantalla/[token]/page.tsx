@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { baseUrl } from "@/lib/base-url";
 import { db } from "@/lib/db";
-import { STATUS_SELECT, chamuStatus } from "@/lib/chamu/data";
+import { STATUS_SELECT, chamuStatus, nightStart } from "@/lib/chamu/data";
+import { entryCode } from "@/lib/chamu/entry";
 import { muroTenant } from "@/lib/muro/data";
 import { wallChannel } from "@/lib/realtime/server";
 import { ChamuScreen } from "./chamu-screen";
@@ -22,11 +23,21 @@ export default async function ScreenPage({ params, searchParams }: PageProps<"/[
   if (!ctx) notFound();
   const wall = await db.wall.findFirst({ where: { screenToken: token, tenantId: ctx.tenant.id } });
   if (!wall) notFound();
-  const messages = await db.wallMessage.findMany({ where: { wallId: wall.id, status: "VISIBLE" }, orderBy: { createdAt: "desc" }, take: 8 });
   // La pantalla de Chamu (app aparte) invita a entrar a Chamu, no a un muro de evento.
-  const settings = await db.tenantSettings.findUnique({ where: { tenantId: ctx.tenant.id }, select: { coverImageUrl: true, ...STATUS_SELECT } });
+  const settings = await db.tenantSettings.findUnique({
+    where: { tenantId: ctx.tenant.id },
+    select: { coverImageUrl: true, chamuGeo: true, chamuLat: true, ...STATUS_SELECT },
+  });
   const isChamu = settings?.chamuWallId === wall.id;
-  const joinUrl = isChamu ? `${await baseUrl()}/chamu/${slug}` : `${await baseUrl()}/${slug}/muro/${wall.code}`;
+  // En Chamu solo se ve lo de esta noche (lo anterior queda en el historial del panel).
+  const messages = await db.wallMessage.findMany({
+    where: { wallId: wall.id, status: "VISIBLE", ...(isChamu ? { createdAt: { gte: nightStart(settings?.chamuNightAt) } } : {}) },
+    orderBy: { createdAt: "desc" },
+    take: 8,
+  });
+  // "Solo gente en el local": la tele muestra el código y el QR ya lo lleva puesto.
+  const entry = isChamu && settings?.chamuGeo && settings.chamuLat != null ? entryCode(ctx.tenant.id) : null;
+  const joinUrl = isChamu ? `${await baseUrl()}/chamu/${slug}${entry ? `?c=${entry}` : ""}` : `${await baseUrl()}/${slug}/muro/${wall.code}`;
   // Foto de un reto que el local eligió pasar por la pantalla.
   const spotlight = isChamu
     ? await db.chamuEntry.findFirst({
@@ -47,7 +58,8 @@ export default async function ScreenPage({ params, searchParams }: PageProps<"/[
         venue={ctx.tenant.name}
         cover={settings?.coverImageUrl ?? null}
         qr={qr}
-        joinHost={joinUrl.replace(/^https?:\/\//, "")}
+        joinHost={joinUrl.replace(/^https?:\/\//, "").replace(/\?.*$/, "")}
+        entryCode={entry}
         messages={messages.map((m) => ({ id: m.id, author: m.authorName, text: m.text, at: m.createdAt.toISOString() }))}
         spotlight={
           spotlight

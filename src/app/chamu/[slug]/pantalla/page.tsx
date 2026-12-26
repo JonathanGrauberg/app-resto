@@ -34,7 +34,7 @@ export default async function PantallaPage({ params }: PageProps<"/chamu/[slug]/
 
   const wall = await ensureChamuWall(ctx.tenant.id, ctx.wallId);
   const [visible, mine] = await Promise.all([
-    db.wallMessage.findMany({ where: { wallId: wall.id, status: "VISIBLE" }, orderBy: { createdAt: "desc" }, take: 20 }),
+    db.wallMessage.findMany({ where: { wallId: wall.id, status: "VISIBLE", createdAt: { gte: ctx.nightAt } }, orderBy: { createdAt: "desc" }, take: 20 }),
     db.wallMessage.findMany({ where: { wallId: wall.id, authorKey: me.guestKey, status: "PENDING" }, orderBy: { createdAt: "desc" }, take: 5 }),
   ]);
 

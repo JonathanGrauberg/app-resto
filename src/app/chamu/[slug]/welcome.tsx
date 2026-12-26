@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { HeartHandshake, MessageCircle, Monitor, ShieldCheck } from "lucide-react";
+import { HeartHandshake, KeyRound, MapPin, MessageCircle, Monitor, ShieldCheck } from "lucide-react";
 import { ChamuMark } from "@/components/chamu-mark";
 import { cn } from "@/lib/format";
 import { joinChamu } from "./actions";
@@ -14,11 +14,39 @@ const RULES = [
   "Nada de insultos, acoso ni contenido sexual.",
   "No se pasan teléfonos ni redes por el chat.",
   "Podés bloquear y reportar con un toque. El local puede sacar a quien no respete.",
-  "Todo se borra al terminar la noche.",
+  "Tu perfil y tus chats se borran al terminar la noche. Lo que mandás a la pantalla el local lo guarda 7 días.",
 ];
 
 /** Bienvenida (foto del local casi negra + el cubo) y después el perfil para entrar. */
-export function Welcome({ slug, venue, cover, screen }: { slug: string; venue: string; cover: string | null; screen: boolean }) {
+/** Ubicación del celular para "Solo gente en el local" (no se guarda: se usa solo para entrar). */
+function getPosition(): Promise<{ lat: number; lng: number; acc: number } | null> {
+  return new Promise((resolve) => {
+    if (!("geolocation" in navigator)) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    );
+  });
+}
+
+export function Welcome({
+  slug,
+  venue,
+  cover,
+  screen,
+  geo = false,
+  presetCode = "",
+}: {
+  slug: string;
+  venue: string;
+  cover: string | null;
+  screen: boolean;
+  /** "Solo gente en el local": se pide la ubicación o el código de la tele. */
+  geo?: boolean;
+  /** Código que viene en el QR de la tele. */
+  presetCode?: string;
+}) {
   const router = useRouter();
   const [step, setStep] = useState<"intro" | "perfil">("intro");
   const [draft, setDraft] = useState<ProfileDraft>({ name: "", bio: "", photo: null, avatar: 0 });
@@ -26,6 +54,9 @@ export function Welcome({ slug, venue, cover, screen }: { slug: string; venue: s
   const [rules, setRules] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [code, setCode] = useState(presetCode.replace(/\D/g, "").slice(0, 4));
+  const [needCode, setNeedCode] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   const points = [
     { icon: HeartHandshake, text: "Mirá quién está en el bar, dale like o mandale un brindis 🥂" },
@@ -70,8 +101,21 @@ export function Welcome({ slug, venue, cover, screen }: { slug: string; venue: s
               e.preventDefault();
               setError(null);
               start(async () => {
-                const res = await joinChamu(slug, { ...draft, adult, rules });
-                if (res.error) return setError(res.error);
+                let position: Awaited<ReturnType<typeof getPosition>> = null;
+                if (geo && code.length !== 4) {
+                  setLocating(true);
+                  position = await getPosition();
+                  setLocating(false);
+                  if (!position) {
+                    setNeedCode(true);
+                    return setError("No pudimos ver tu ubicación. Poné el código que sale en la tele o pedilo en la barra.");
+                  }
+                }
+                const res = await joinChamu(slug, { ...draft, adult, rules, geo: position, code: code || undefined });
+                if (res.error) {
+                  if (res.needCode) setNeedCode(true);
+                  return setError(res.error);
+                }
                 router.refresh();
               });
             }}
@@ -104,6 +148,29 @@ export function Welcome({ slug, venue, cover, screen }: { slug: string; venue: s
               Acepto las reglas.
             </label>
 
+            {geo && (needCode || code) ? (
+              <label className="block">
+                <span className="mb-1.5 flex items-center gap-2 text-sm font-black">
+                  <KeyRound className="size-4 text-chamu" aria-hidden /> Código de la tele
+                </span>
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="0000"
+                  aria-label="Código de la tele"
+                  className={cn(pixel, "w-full rounded-xl border-[3px] border-black bg-white px-4 py-3 text-center text-xl tracking-[0.5em] text-black outline-none focus:shadow-[3px_3px_0_#fcee21]")}
+                />
+                <span className="mt-1.5 block text-xs text-white/60">Sale en la tele del bar, abajo del QR. También te lo pasan en la barra.</span>
+              </label>
+            ) : geo ? (
+              <p className="flex items-start gap-2 text-xs text-white/60">
+                <MapPin className="mt-0.5 size-4 shrink-0 text-chamu" aria-hidden />
+                Al entrar te pedimos la ubicación, solo para chequear que estás en {venue}. No la guardamos.
+              </p>
+            ) : null}
+
             {error && <p className="rounded-xl border-2 border-black bg-pop-pink px-3 py-2 text-sm font-bold text-black">{error}</p>}
             <div className="flex gap-3">
               <button type="button" onClick={() => setStep("intro")} className="rounded-xl px-4 font-bold text-white/70">
@@ -114,7 +181,7 @@ export function Welcome({ slug, venue, cover, screen }: { slug: string; venue: s
                 disabled={pending || !adult || !rules || draft.name.trim().length < 2}
                 className={cn(popBtn, "flex-1 bg-chamu py-4 text-lg shadow-[5px_5px_0_#fff]")}
               >
-                {pending ? "Entrando…" : "¡Vamos!"}
+                {locating ? "Buscando tu ubicación…" : pending ? "Entrando…" : "¡Vamos!"}
               </button>
             </div>
           </form>

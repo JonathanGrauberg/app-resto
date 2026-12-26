@@ -1,5 +1,6 @@
 "use server";
 
+import { checkEntryCode, nearVenue, type GeoInput } from "@/lib/chamu/entry";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { saveGuest } from "@/lib/muro/guest";
@@ -8,7 +9,7 @@ import { findBlocked } from "@/lib/muro/filter";
 import { AVATAR_COLORS, NIGHT_MS, blockedBetween, chamuTenant, currentProfile, ensureChamuWall, pair } from "@/lib/chamu/data";
 import { chamuChatChannel, chamuLobbyChannel, chamuPersonChannel, notifyChannel, notifyStaff, wallChannel } from "@/lib/realtime/server";
 
-type Result = { ok?: string; error?: string; id?: string };
+type Result = { ok?: string; error?: string; id?: string; /** Hace falta el código de la tele ("Solo gente en el local"). */ needCode?: boolean };
 
 const MAX_PHOTO = 140_000;
 const validPhoto = (p: string | null | undefined) => !p || (p.startsWith("data:image/jpeg;base64,") && p.length <= MAX_PHOTO);
@@ -38,7 +39,7 @@ function cleanName(name: string) {
 /** Entrar a Chamu: apodo, frase y foto opcionales, +18 y reglas. */
 export async function joinChamu(
   slug: string,
-  input: { name: string; bio: string; photo: string | null; avatar: number; adult: boolean; rules: boolean },
+  input: { name: string; bio: string; photo: string | null; avatar: number; adult: boolean; rules: boolean; geo?: GeoInput; code?: string },
 ): Promise<Result> {
   const ctx = await chamuTenant(slug);
   if (!ctx) return { error: "Este local no tiene Chamu activo" };
@@ -58,7 +59,14 @@ export async function joinChamu(
   const existing = await db.chamuProfile.findUnique({ where: { tenantId_guestKey: { tenantId: ctx.tenant.id, guestKey: guest.key } } });
   if (existing?.banned && existing.expiresAt > new Date()) return { error: "El local te sacó de Chamu por esta noche." };
   const data = { name, bio: bio || null, photoData: input.photo, avatar, lastSeenAt: new Date() };
-  if (existing && existing.expiresAt > new Date()) {
+  const stillIn = !!existing && existing.expiresAt > new Date();
+  // "Solo gente en el local": estar cerca del bar o tener el código de la tele. La ubicación no se guarda.
+  if (!stillIn && ctx.geo && !checkEntryCode(ctx.tenant.id, input.code) && !nearVenue(ctx.geo, input.geo)) {
+    return input.code
+      ? { error: "Ese código no es. Miralo en la tele o pedilo en la barra (cambia cada 10 minutos).", needCode: true }
+      : { error: `Parece que no estás en ${ctx.tenant.name}. Si estás acá, poné el código de la tele o pedilo en la barra.`, needCode: true };
+  }
+  if (stillIn && existing) {
     await db.chamuProfile.update({ where: { id: existing.id }, data });
   } else {
     if (existing) await db.chamuProfile.delete({ where: { id: existing.id } });

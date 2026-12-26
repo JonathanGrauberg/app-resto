@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { Ban, Check, CircleHelp, ExternalLink, EyeOff, Flag, MessageCircle, Monitor, QrCode, RotateCcw, UserX, Users } from "lucide-react";
+import { Ban, Check, CircleHelp, ExternalLink, EyeOff, Flag, History, MapPin, MessageCircle, Monitor, QrCode, RotateCcw, UserX, Users } from "lucide-react";
 import { QrDialog } from "@/components/qr-dialog";
 import { ImageUpload } from "@/components/image-upload";
 import { cn } from "@/lib/format";
 import { useFormAction } from "@/lib/use-form-action";
 import { banChamuProfile, blockWallAuthor, dismissChamuReport, saveBlockedWords, setChamuScreen, setWallMessage, setWallModeration } from "@/app/admin/muro/actions";
 import { chamuPixel } from "../fonts";
-import { saveChamuVenue } from "./actions";
+import { saveChamuLocation, saveChamuVenue, setChamuGeo } from "./actions";
 
 const pixel = chamuPixel.className;
 export const box = "rounded-2xl border-[3px] border-black shadow-[6px_6px_0_#000]";
@@ -200,6 +200,9 @@ export function ScreenCard({
             <Link href={screenPath} target="_blank" className={cn(btn, "bg-white py-2 text-sm")}>
               <ExternalLink className="size-4" aria-hidden /> Abrir en la tele
             </Link>
+            <Link href="/chamu/panel/historial" className="ml-auto inline-flex items-center gap-1.5 self-center rounded-lg px-2 py-1 text-sm font-bold text-black/70 hover:bg-black/5 hover:text-black">
+              <History className="size-4" aria-hidden /> Historial
+            </Link>
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -234,7 +237,7 @@ export function ScreenCard({
             {rest.slice(0, 12).map((m) => (
               <MessageRow key={m.id} m={m} />
             ))}
-            {messages.length === 0 && <p className="text-sm font-semibold text-black/70">Todavía nadie escribió para la pantalla.</p>}
+            {messages.length === 0 && <p className="text-sm font-semibold text-black/70">Esta noche todavía nadie escribió para la pantalla.</p>}
           </div>
         </>
       )}
@@ -282,7 +285,97 @@ function MessageRow({ m }: { m: ScreenMessage }) {
 }
 
 /** Lo poco que se configura: nombre, foto de la bienvenida y palabras prohibidas. */
-export function SettingsCard({ name, slug, cover, words, demo }: { name: string; slug: string; cover: string | null; words: string[]; demo?: boolean }) {
+type Geo = { on: boolean; saved: boolean; code: string };
+
+/** "Solo gente en el local": ubicación del celular al entrar, o el código de la tele como plan B. */
+function GeoSection({ geo, demo }: { geo: Geo; demo?: boolean }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
+  const [locating, setLocating] = useState(false);
+
+  const saveHere = () => {
+    setMsg(null);
+    if (!("geolocation" in navigator)) return setMsg({ error: "Este navegador no deja usar la ubicación." });
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocating(false);
+        start(async () => setMsg(await saveChamuLocation(p.coords.latitude, p.coords.longitude)));
+      },
+      () => {
+        setLocating(false);
+        setMsg({ error: "No pudimos ver la ubicación. Fijate que el celular tenga el GPS prendido y le des permiso." });
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
+    );
+  };
+
+  return (
+    <div className="mb-6 space-y-3 border-b-[3px] border-dashed border-black/20 pb-5">
+      <div className="flex items-start gap-3">
+        <MapPin className="mt-0.5 size-5 shrink-0" aria-hidden />
+        <div className="mr-auto">
+          <p className="flex items-center gap-1.5 text-sm font-black">
+            Solo gente en el local
+            <Help>
+              Para entrar a Chamu, el celular tiene que estar cerca del local (se pide la ubicación una sola vez, al entrar, y no se guarda). Si alguien no
+              da el permiso o el GPS falla, entra con el código de la tele, que cambia cada 10 minutos. Así nadie se suma desde su casa con un QR pasado por
+              WhatsApp.
+            </Help>
+          </p>
+          <p className="text-xs font-semibold text-black/60">
+            {geo.on ? "Prendido: para entrar hay que estar en el local o tener el código." : "Apagado: entra cualquiera que tenga el QR."}
+          </p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={geo.on}
+          aria-label="Solo gente en el local"
+          disabled={pending || demo || (!geo.on && !geo.saved)}
+          title={!geo.saved ? "Primero guardá la ubicación del local" : undefined}
+          onClick={() => start(async () => setMsg(await setChamuGeo(!geo.on)))}
+          className={cn("relative h-8 w-14 shrink-0 rounded-full border-[3px] border-black transition-colors disabled:opacity-40", geo.on ? "bg-chamu" : "bg-white")}
+        >
+          <span className={cn("absolute top-0.5 size-5 rounded-full border-2 border-black bg-black transition-all", geo.on ? "left-7" : "left-0.5")} />
+        </button>
+      </div>
+
+      <button type="button" onClick={saveHere} disabled={pending || locating || demo} className={cn(btn, "w-full bg-white py-2 text-sm")}>
+        <MapPin className="size-4" aria-hidden />
+        {locating ? "Buscando la ubicación…" : geo.saved ? "Estoy en el local: actualizar ubicación" : "Estoy en el local: guardar ubicación"}
+      </button>
+      {!geo.saved && <p className="text-xs font-semibold text-black/60">Tocalo parado en el local, con el celular. Se hace una sola vez.</p>}
+
+      {geo.on && (
+        <div className="flex items-center gap-3 rounded-xl border-[3px] border-black bg-chamu p-3">
+          <div className="mr-auto">
+            <p className="text-sm font-black">Código para entrar</p>
+            <p className="text-xs font-semibold text-black/70">Sale en la tele. Cambia cada 10 minutos.</p>
+          </div>
+          <p className={cn(pixel, "text-2xl tracking-[0.2em]")}>{geo.code}</p>
+        </div>
+      )}
+      {msg?.error && <p className="rounded-lg bg-pop-pink px-3 py-2 text-sm font-bold">{msg.error}</p>}
+      {msg?.ok && <p className="rounded-lg bg-chamu px-3 py-2 text-sm font-bold">✓ {msg.ok}</p>}
+    </div>
+  );
+}
+
+export function SettingsCard({
+  name,
+  slug,
+  cover,
+  words,
+  demo,
+  geo,
+}: {
+  name: string;
+  slug: string;
+  cover: string | null;
+  words: string[];
+  demo?: boolean;
+  geo: Geo;
+}) {
   const [venueState, venueAction, venuePending] = useFormAction(saveChamuVenue, undefined);
   const [wordsState, wordsAction, wordsPending] = useFormAction(saveBlockedWords, undefined);
   const field = "w-full rounded-xl border-[3px] border-black bg-white px-3 py-2.5 font-semibold text-black outline-none focus:shadow-[3px_3px_0_#ff6fb1]";
@@ -291,6 +384,7 @@ export function SettingsCard({ name, slug, cover, words, demo }: { name: string;
     <section className={cn(box, "bg-pop-cream p-5 text-black")}>
       <Title help="Esto es todo lo que hay para configurar. Lo demás ya viene listo.">TU LOCAL EN CHAMU</Title>
       {demo && <p className="mb-4 rounded-lg bg-black px-3 py-2 text-sm font-bold text-chamu">En la demo esto se ve, pero no se guarda.</p>}
+      <GeoSection geo={geo} demo={demo} />
 
       <form onSubmit={venueAction} className="space-y-4">
         <label className="block">

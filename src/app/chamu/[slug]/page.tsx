@@ -12,14 +12,15 @@ import { InstallChamu } from "../install-chamu";
 import { Welcome } from "./welcome";
 
 /** Chamu de un local: bienvenida y perfil la primera vez; después, las 4 cards. */
-export default async function ChamuVenuePage({ params }: PageProps<"/chamu/[slug]">) {
+export default async function ChamuVenuePage({ params, searchParams }: PageProps<"/chamu/[slug]">) {
   const { slug } = await params;
+  const { c } = await searchParams;
   const ctx = await chamuTenant(slug);
   if (!ctx) notFound();
   await cleanupNight(ctx.tenant.id);
   const me = await touchProfile(ctx.tenant.id);
 
-  if (!me) return <Welcome slug={slug} venue={ctx.tenant.name} cover={ctx.cover} screen={ctx.screen} />;
+  if (!me) return <Welcome slug={slug} venue={ctx.tenant.name} cover={ctx.cover} screen={ctx.screen} geo={!!ctx.geo} presetCode={typeof c === "string" ? c : ""} />;
   if (me.banned) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">

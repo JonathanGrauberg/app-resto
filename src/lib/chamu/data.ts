@@ -23,10 +23,20 @@ export async function chamuTenant(slug: string) {
   if (!ctx) return null;
   const settings = await db.tenantSettings.findUnique({
     where: { tenantId: ctx.tenant.id },
-    select: { chamuScreen: true, coverImageUrl: true, ...STATUS_SELECT },
+    select: { chamuScreen: true, coverImageUrl: true, chamuGeo: true, chamuLat: true, chamuLng: true, ...STATUS_SELECT },
   });
   const status = await chamuStatus(ctx.tenant.id, ctx.region.timezone, settings);
-  return { ...ctx, screen: settings?.chamuScreen ?? true, wallId: settings?.chamuWallId ?? null, cover: settings?.coverImageUrl ?? null, status };
+  const venueAt = settings?.chamuLat != null && settings.chamuLng != null ? { lat: settings.chamuLat, lng: settings.chamuLng } : null;
+  return {
+    ...ctx,
+    screen: settings?.chamuScreen ?? true,
+    wallId: settings?.chamuWallId ?? null,
+    cover: settings?.coverImageUrl ?? null,
+    status,
+    /** "Solo gente en el local" (prendido y con la ubicación guardada). */
+    geo: settings?.chamuGeo && venueAt ? venueAt : null,
+    nightAt: nightStart(settings?.chamuNightAt),
+  };
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -34,8 +44,8 @@ export async function chamuTenant(slug: string) {
 // ─────────────────────────────────────────────────────────────
 
 export type ChamuState = "OPEN" | "PAUSED" | "CLOSED";
-export const STATUS_SELECT = { chamuState: true, chamuStateAt: true, chamuOpenTime: true, chamuCloseTime: true, chamuWallId: true } as const;
-type StatusSettings = { chamuState: string; chamuStateAt: Date; chamuOpenTime: string | null; chamuCloseTime: string | null; chamuWallId: string | null } | null;
+export const STATUS_SELECT = { chamuState: true, chamuStateAt: true, chamuOpenTime: true, chamuCloseTime: true, chamuWallId: true, chamuNightAt: true } as const;
+type StatusSettings = { chamuState: string; chamuStateAt: Date; chamuOpenTime: string | null; chamuCloseTime: string | null; chamuWallId: string | null; chamuNightAt?: Date } | null;
 
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 export const validTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -47,10 +57,28 @@ function lastAt(hhmm: string, tz: string, now: Date) {
   return new Date(now.getTime() - diff * 60_000 - now.getSeconds() * 1000);
 }
 
-/** Borra todo lo de la noche: perfiles (y con ellos chats, likes, reportes y fotos de retos) y los mensajes de la pantalla. */
+/** Lo que se mandó a la pantalla queda 7 días en el historial del panel (por si pasó algo y lo quieren revisar). */
+export const HISTORY_DAYS = 7;
+
+/** Desde cuándo se cuenta "esta noche": la última vez que se cerró, y como mucho 12 h para atrás. */
+export function nightStart(nightAt: Date | null | undefined) {
+  const min = Date.now() - NIGHT_MS;
+  return new Date(Math.max(nightAt?.getTime() ?? 0, min));
+}
+
+/**
+ * Cierra la noche: borra los perfiles (y con ellos chats, likes, reportes y fotos de retos) y empieza una noche nueva.
+ * Los mensajes de la pantalla no se borran: pasan al historial y se borran solos a los 7 días.
+ */
 export async function wipeNight(tenantId: string, wallId: string | null) {
   await db.chamuProfile.deleteMany({ where: { tenantId } });
-  if (wallId) await db.wallMessage.deleteMany({ where: { wallId } });
+  await db.tenantSettings.updateMany({ where: { tenantId }, data: { chamuNightAt: new Date() } });
+  if (wallId) await purgeHistory(wallId);
+}
+
+/** Borra los mensajes de la pantalla de hace más de 7 días. */
+export async function purgeHistory(wallId: string) {
+  await db.wallMessage.deleteMany({ where: { wallId, createdAt: { lt: new Date(Date.now() - HISTORY_DAYS * 86_400_000) } } });
 }
 
 /** Avisa a los celulares y a la tele que cambió el estado (se recargan solos). */
