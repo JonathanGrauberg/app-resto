@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: LayoutProps<"/chamu/[slug]">)
   const description = name
     ? `Entrá al Chamu de ${name}: conocé gente, chateá, mandá brindis y sumate a los retos de la noche.`
     : "Conocé gente, chateá, mandá brindis y sumate a los retos de la noche.";
-  return { title: { absolute: title }, description, openGraph: { title, description, images: [{ url: "/chamu/opengraph-image.png", width: 1200, height: 630, alt: "Chamu" }] }, robots: { index: false } };
+  return { title: { absolute: title }, description, openGraph: { title, description, images: [{ url: "/chamu/opengraph-image.png", width: 1200, height: 630, alt: "Chamu" }] }, robots: { index: false }, manifest: `/chamu/${slug}/app.webmanifest`, appleWebApp: { capable: true, title: name ?? "Chamu", statusBarStyle: "black-translucent" } };
 }
 
 /** Chamu de un local: app aparte, fondo negro y estilo pop. Si el local lo pausó o lo cerró, se muestra eso en vez de la app. */

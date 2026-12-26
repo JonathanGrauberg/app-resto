@@ -9,6 +9,7 @@ import { getEnabledModules } from "@/lib/modules";
 import { CHAMU, salesWhatsApp } from "@/lib/brand";
 import { cn } from "@/lib/format";
 import { chamuFont, chamuPixel } from "../fonts";
+import { InstallChamu } from "../install-chamu";
 import { logoutChamu } from "./actions";
 
 export const metadata: Metadata = { title: { absolute: "Panel · Chamu" }, robots: { index: false } };
@@ -57,7 +58,10 @@ export default async function ChamuPanelLayout({ children }: LayoutProps<"/chamu
           </div>
         </div>
       )}
-      <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</div>
+      <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+        {!session.demo && <InstallChamu variant="panel" storageKey="panel" />}
+        {children}
+      </div>
       {!session.demo && (
         <footer className="mx-auto flex w-full max-w-5xl flex-wrap gap-x-5 gap-y-1 px-4 pb-8 text-xs text-white/50">
           <Link href="/cuenta" className="hover:text-white">

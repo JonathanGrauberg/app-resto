@@ -8,6 +8,7 @@ import { chamuTenant, onlineSince, cleanupNight, inboxCounts, levelOf, touchProf
 import { chamuPersonChannel } from "@/lib/realtime/server";
 import { Live } from "./live";
 import { Avatar, Count, pixel, pop } from "./ui";
+import { InstallChamu } from "../install-chamu";
 import { Welcome } from "./welcome";
 
 /** Chamu de un local: bienvenida y perfil la primera vez; después, las 4 cards. */
@@ -155,6 +156,7 @@ export default async function ChamuVenuePage({ params }: PageProps<"/chamu/[slug
           </div>
         )}
       </div>
+      <InstallChamu variant="guest" storageKey={slug} venue={ctx.tenant.name} />
     </main>
   );
 }
